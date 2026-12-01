@@ -13,6 +13,8 @@ import dev.xavier.stein.loader.api.Inventory;
 import dev.xavier.stein.loader.api.Option;
 import dev.xavier.stein.loader.api.Render;
 import dev.xavier.stein.loader.api.Stacks;
+import dev.xavier.stein.loader.api.helpers.Colors;
+import dev.xavier.stein.loader.api.helpers.InventoryHelpers;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -201,7 +203,7 @@ final class ArmorStatus extends HudElement {
                 t.append(' ');
             }
             int value = "percent".equals(c.thresholdType) ? percent : left;
-            t.append(Option.fmt(colors.of(c.damageColors, value))).append(d);
+            t.append(Colors.fmt(colors.of(c.damageColors, value))).append(d);
         }
         return t.toString();
     }
@@ -243,7 +245,7 @@ final class ArmorStatus extends HudElement {
     private int countOf(Object kind) {
         countKind = kind;
         try {
-            return Inventory.count(sameKind);
+            return InventoryHelpers.count(sameKind);
         } finally {
             countKind = null;
         }

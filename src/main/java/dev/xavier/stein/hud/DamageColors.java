@@ -8,7 +8,7 @@
 
 package dev.xavier.stein.hud;
 
-import dev.xavier.stein.loader.api.Option;
+import dev.xavier.stein.loader.api.helpers.Colors;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -52,7 +52,7 @@ final class DamageColors {
                     String code = kv[1].trim();
                     int index =
                             code.length() == 1
-                                    ? Option.CODES.indexOf(Character.toLowerCase(code.charAt(0)))
+                                    ? Colors.CODES.indexOf(Character.toLowerCase(code.charAt(0)))
                                     : -1;
                     if (index >= 0) {
                         pairs.add(new int[] {limit, index});
@@ -67,7 +67,7 @@ final class DamageColors {
         colors = new String[pairs.size()];
         for (int i = 0; i < pairs.size(); i++) {
             thresholds[i] = pairs.get(i)[0];
-            colors[i] = String.valueOf(Option.CODES.charAt(pairs.get(i)[1]));
+            colors[i] = String.valueOf(Colors.CODES.charAt(pairs.get(i)[1]));
         }
     }
 }

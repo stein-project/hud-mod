@@ -9,8 +9,9 @@
 package dev.xavier.stein.hud;
 
 import dev.xavier.stein.loader.api.Players;
-import dev.xavier.stein.loader.api.Relation;
-import dev.xavier.stein.loader.api.Relations;
+import dev.xavier.stein.loader.api.helpers.PlayerGroups;
+import dev.xavier.stein.loader.api.helpers.Relation;
+import dev.xavier.stein.loader.api.helpers.Relations;
 
 /**
  * Allies, enemies and groups through the Loader (Relations and Players): any mod that marks players
@@ -42,13 +43,13 @@ final class RelationLink {
             case NEUTRAL -> NEUTRAL;
             case NONE -> NONE;
             // You yourself go with your group, as before; without a group, neutral.
-            case SELF -> Players.group(nick) != null ? CLAN : NEUTRAL;
+            case SELF -> PlayerGroups.group(nick) != null ? CLAN : NEUTRAL;
         };
     }
 
     /** The player's group ("ABC"), or null. */
     static String clan(String nick) {
-        return Players.group(nick);
+        return PlayerGroups.group(nick);
     }
 
     /**

@@ -11,6 +11,7 @@ package dev.xavier.stein.hud;
 import dev.xavier.stein.loader.api.Entities;
 import dev.xavier.stein.loader.api.Option;
 import dev.xavier.stein.loader.api.Render;
+import dev.xavier.stein.loader.api.helpers.Colors;
 
 import java.util.List;
 
@@ -80,7 +81,7 @@ final class Direction extends HudElement {
                     || label != textLabel
                     || c.markerColor != textColor
                     || epoch != textBuiltEpoch) {
-                text = Option.fmt(c.markerColor) + LABELS[label] + "§f " + degrees(degrees);
+                text = Colors.fmt(c.markerColor) + LABELS[label] + "§f " + degrees(degrees);
                 textWidth = Render.textWidth(text);
                 textDegrees = degrees;
                 textLabel = label;
@@ -98,7 +99,7 @@ final class Direction extends HudElement {
 
     @Override
     void draw(boolean alignRight) {
-        int marker = 0xFF000000 | Option.rgb(c.markerColor);
+        int marker = 0xFF000000 | Colors.rgb(c.markerColor);
         if (c.style == 2) {
             Render.text(text, 3, 2, 0xFFFFFF, true);
             return;

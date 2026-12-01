@@ -11,24 +11,35 @@ package dev.xavier.stein.hud;
 import dev.xavier.stein.loader.api.Entities;
 import dev.xavier.stein.loader.api.Game;
 import dev.xavier.stein.loader.api.Hud;
-import dev.xavier.stein.loader.api.Keys;
 import dev.xavier.stein.loader.api.Log;
 import dev.xavier.stein.loader.api.ModContext;
 import dev.xavier.stein.loader.api.Page;
-import dev.xavier.stein.loader.api.Render;
 import dev.xavier.stein.loader.api.Screens;
 import dev.xavier.stein.loader.api.SteinMod;
+import dev.xavier.stein.loader.api.event.ClientTick;
+import dev.xavier.stein.loader.api.event.Events;
+import dev.xavier.stein.loader.api.event.GameStarted;
+import dev.xavier.stein.loader.api.event.HudDraw;
+import dev.xavier.stein.loader.api.event.HudElementDraw;
+import dev.xavier.stein.loader.api.event.MouseInput;
+import dev.xavier.stein.loader.api.event.PlayerListDraw;
+import dev.xavier.stein.loader.api.event.ResourcesReloaded;
+import dev.xavier.stein.loader.api.event.SlotChanged;
+import dev.xavier.stein.loader.api.event.WindowItems;
+
+import net.minecraft.client.gui.GuiPlayerTabOverlay;
+import net.minecraft.scoreboard.ScoreObjective;
+import net.minecraft.scoreboard.Scoreboard;
 
 import java.io.File;
 
 /**
- * A customizable HUD on the Stein Loader's HUD grid: armor, effects, compass, performance, minimap,
- * inventory and target, plus our own Tab list. Right Shift opens the grid editor, which belongs to
- * the Loader (the action bar, the boss bar and the scoreboard live there too).
+ * A customizable HUD on the Stein Loader's HUD grid: armor, effects, compass, performance and
+ * inventory, plus a custom crosshair and our own Tab list. Right Shift opens the grid editor, which
+ * belongs to the Loader (the action bar, the boss bar and the scoreboard live there too).
  *
- * <p>Redoes what ArmorStatusHUD, StatusEffectHUD and DirectionHUD (bspkrs) did, with code of its
- * own: their settings became each element's options, and their offset alignment became dragging on
- * the grid.
+ * <p>Everything listens to the Loader's typed events (registered here, owned by the mod: they stop
+ * when it is turned off) and draws with the Render API.
  */
 public final class SteinHud implements SteinMod {
 
@@ -44,8 +55,11 @@ public final class SteinHud implements SteinMod {
     /** This frame's Tab list request: the screen width (-1 without a request). */
     private int pendingWidth = -1;
 
-    /** Whether this frame's Tab list has a scoreboard objective. */
-    private boolean pendingObjective;
+    /** This frame's Tab list request: the game's list, its scoreboard and objective. */
+    private GuiPlayerTabOverlay pendingOverlay;
+
+    private Scoreboard pendingScoreboard;
+    private ScoreObjective pendingObjective;
 
     /**
      * Changes when the elements' cached texts may be stale: a resource reload (the language, whose
@@ -72,18 +86,31 @@ public final class SteinHud implements SteinMod {
     private final long startNanos = System.nanoTime();
     private boolean debugEditorOpened;
 
+    public SteinHud() {
+        Events.on(GameStarted.class, e -> start());
+        // A new resource pack: the language, whose names the texts hold, may have changed.
+        Events.on(ResourcesReloaded.class, e -> textEpoch++);
+        Events.on(ClientTick.End.class, e -> tick());
+        Events.on(SlotChanged.class, e -> inventoryEpoch++);
+        Events.on(WindowItems.class, e -> inventoryEpoch++);
+        // Every click the game handled in the world counts for the CPS.
+        Events.on(
+                MouseInput.Post.class,
+                e -> {
+                    if (stats != null && e.down()) {
+                        stats.click(e.button());
+                    }
+                });
+        Events.on(HudElementDraw.Pre.class, this::crosshair);
+        Events.on(PlayerListDraw.class, this::playerList);
+        Events.on(HudDraw.Top.class, e -> drawTabList());
+    }
+
     Log log() {
         return log;
     }
 
-    /** A new resource pack: the language, whose names the texts hold, may have changed. */
-    @Override
-    public void onModelsReloaded() {
-        textEpoch++;
-    }
-
-    @Override
-    public void onTickEnd() {
+    private void tick() {
         inventoryEpoch++;
         if (++ticks % 20 == 0) {
             textEpoch++;
@@ -97,26 +124,7 @@ public final class SteinHud implements SteinMod {
         }
     }
 
-    @Override
-    public void onSlotChanged(int windowId, int slot, Object stack) {
-        inventoryEpoch++;
-    }
-
-    @Override
-    public void onWindowItems(int windowId) {
-        inventoryEpoch++;
-    }
-
-    /** Every click the game handled in the world counts for the CPS. */
-    @Override
-    public void onMouseInput() {
-        if (stats != null && Keys.mousePressed()) {
-            stats.click(Keys.mouseButton());
-        }
-    }
-
-    @Override
-    public void afterStartGame() {
+    private void start() {
         configFile = ctx.configFile();
         config = HudConfigFile.load(configFile, log);
         // Each element's place goes to the Loader's grid; what steinhud.json had counts the first
@@ -137,7 +145,7 @@ public final class SteinHud implements SteinMod {
     @Override
     public void onSuspend() {
         Game.setInventoryEffectsHidden(false);
-        // The game's crosshair comes back by itself once onOverlay stops asking for it.
+        // The game's crosshair comes back by itself: the mod's listeners stop with it.
         crosshair.release();
     }
 
@@ -162,10 +170,16 @@ public final class SteinHud implements SteinMod {
         return crosshair;
     }
 
-    /** The custom crosshair, in the middle of the screen (with it off, the game's stays). */
-    @Override
-    public void onOverlay(float partialTicks) {
-        crosshair.frame();
+    /**
+     * The custom crosshair in place of the game's, in the middle of the screen (with it off, the
+     * game's stays). The game only announces its crosshair where it would show one (not with F3, in
+     * spectator only over an entity), so ours follows the same rules.
+     */
+    private void crosshair(HudElementDraw.Pre e) {
+        if (e.element() == HudElementDraw.Element.CROSSHAIR && config.crosshair.enabled) {
+            e.cancel();
+            crosshair.frame();
+        }
     }
 
     void save() {
@@ -179,35 +193,40 @@ public final class SteinHud implements SteinMod {
      * The Tab list. <b>Nothing is drawn here</b>: the game draws the list in the middle of the HUD,
      * before the grid's elements, and it ended up beneath them, while the list is what you read
      * while holding Tab and nothing may cover it. So the request is kept and drawn in {@link
-     * #onOverlayTop}, after everything; both ours and the game's are drawn from there (the game's
+     * #drawTabList}, after everything; both ours and the game's are drawn from there (the game's
      * then by us, in the same place, only on top).
      */
-    @Override
-    public boolean onPlayerList(Object overlay, int width, Object scoreboard, Object objective) {
+    private void playerList(PlayerListDraw e) {
         if (tabList == null) {
-            return false; // without ours built, the game draws its own as always
+            return; // without ours built, the game draws its own as always
         }
         diagnostics.tick(tabList);
-        pendingWidth = width;
-        pendingObjective = objective != null;
-        return true;
+        pendingWidth = e.width();
+        pendingOverlay = e.overlay();
+        pendingScoreboard = e.scoreboard();
+        pendingObjective = e.objective();
+        e.cancel();
     }
 
-    @Override
-    public void onOverlayTop(float partialTicks) {
+    private void drawTabList() {
         int width = pendingWidth;
         pendingWidth = -1;
+        GuiPlayerTabOverlay overlay = pendingOverlay;
+        Scoreboard scoreboard = pendingScoreboard;
+        ScoreObjective objective = pendingObjective;
+        // Only for this frame: the world's scoreboard is not kept after it.
+        pendingOverlay = null;
+        pendingScoreboard = null;
+        pendingObjective = null;
         if (width < 0) {
             return;
         }
-        if (config.tab.own && tabList.draw(width, pendingObjective)) {
+        if (config.tab.own && tabList.draw(width, objective != null)) {
             return;
         }
-        // "Server", or ours gave up (no connection): the game's, now on top of the grid. The
-        // patcher's rule only replaces the call inside renderGameOverlay, so the Loader's one is
-        // the
-        // real one.
-        Render.gameTabList(width);
+        // "Server", or ours gave up (no connection): the game's, now on top of the grid, with
+        // what the game would have drawn it with.
+        overlay.renderPlayerlist(width, scoreboard, objective);
     }
 
     /**

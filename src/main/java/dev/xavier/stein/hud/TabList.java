@@ -19,8 +19,7 @@ import dev.xavier.stein.loader.api.Render;
 import java.util.List;
 
 /**
- * Our Tab list instead of the game's (the Loader hands over the drawing through {@code
- * onPlayerList}).
+ * Our Tab list instead of the game's (the {@code PlayerListDraw} event hands over the drawing).
  *
  * <p>What the game's does that gets in the way on a full server: it cuts at <b>80 players</b>,
  * shows ping as five bars with cuts at 150, 300, 600 and 1000 ms (40 ms and 140 ms look the same)

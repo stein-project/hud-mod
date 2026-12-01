@@ -10,7 +10,6 @@ package dev.xavier.stein.hud;
 
 import dev.xavier.stein.loader.api.Blend;
 import dev.xavier.stein.loader.api.Game;
-import dev.xavier.stein.loader.api.Hud;
 import dev.xavier.stein.loader.api.Mesh;
 import dev.xavier.stein.loader.api.Render;
 import dev.xavier.stein.loader.api.Screens;
@@ -22,8 +21,8 @@ import dev.xavier.stein.loader.api.Screens;
  * allocation.
  *
  * <p>It follows the game's own rules for when a crosshair shows (not with F3, and in spectator only
- * over an entity: {@link Hud#crosshairAllowed}); the player's options only take it away (third
- * person, screens), never show it where the game would not.
+ * over an entity: the game announces its crosshair only then); the player's options only take it
+ * away (third person, screens), never show it where the game would not.
  */
 final class CrosshairDrawer {
 
@@ -51,17 +50,14 @@ final class CrosshairDrawer {
         stale = true;
     }
 
-    /** From onOverlay: the crosshair in the middle of the screen, or nothing. */
+    /**
+     * In place of the game's crosshair (already left out): ours in the middle of the screen, or
+     * nothing. Even when the options hide ours, the game's stays out: the player chose a crosshair
+     * of their own, and the game's coming back in third person would undo that choice.
+     */
     void frame() {
         HudConfig.Crosshair c = mod.config.crosshair;
-        if (!c.enabled) {
-            return;
-        }
-        // Even when the options hide ours, the game's stays out: the player chose a crosshair of
-        // their own, and the game's coming back in third person would undo that choice.
-        Hud.replaceCrosshair();
-        if (!Hud.crosshairAllowed()
-                || (c.hideThirdPerson && Game.perspective() != 0)
+        if ((c.hideThirdPerson && Game.perspective() != 0)
                 || (c.hideInScreens && Screens.isOpen())
                 // The editor shows its own preview; the real one would sit in the middle of it.
                 || Screens.current() instanceof CrosshairEditor) {
@@ -73,9 +69,9 @@ final class CrosshairDrawer {
         build();
         int n = size;
         // Whole screen pixels, the pattern's middle on the window's middle: the game's crosshair
-        // sits
-        // on the middle GUI pixel, half a GUI pixel right of and below the true centre on an even
-        // window, which a small dot makes visible. Only the drawing moves; the aim is the centre.
+        // sits on the middle GUI pixel, half a GUI pixel right of and below the true centre on an
+        // even window, which a small dot makes visible. Only the drawing moves; the aim is the
+        // centre.
         int total = n * cellPx;
         float x = (float) ((Render.displayWidth() - total) / 2) / gui;
         float y = (float) ((Render.displayHeight() - total) / 2) / gui;

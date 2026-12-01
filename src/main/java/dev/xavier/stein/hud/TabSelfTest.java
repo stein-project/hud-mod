@@ -30,7 +30,6 @@ import java.util.Set;
  * combination built by the list and compared with a count made here another way (the filter again,
  * player by player, straight from the relations; the order checked pair by pair by the key; each
  * group once, with the right count and in the right order). The screen: {@link TabLayoutSelfTest}.
- * The Panel: {@link TabPanelSelfTest}.
  *
  * <p>Everything runs in a single frame, on the game thread: no server packet changes the list in
  * the middle of the count. At the end, the player's configuration is back as it was. The result
@@ -98,7 +97,6 @@ final class TabSelfTest {
                         .append(perFilter[i]);
             }
             log.info(TAG + "how many pass each filter: " + counts);
-            new TabPanelSelfTest(tally, log).run(hud, c);
         } catch (Throwable t) {
             tally.fail("the self-test stopped with " + t);
             log.error(TAG + "stopped", t);
