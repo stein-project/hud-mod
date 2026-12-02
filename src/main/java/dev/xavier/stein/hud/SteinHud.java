@@ -14,6 +14,7 @@ import dev.xavier.stein.loader.api.Hud;
 import dev.xavier.stein.loader.api.Log;
 import dev.xavier.stein.loader.api.ModContext;
 import dev.xavier.stein.loader.api.Page;
+import dev.xavier.stein.loader.api.Panel;
 import dev.xavier.stein.loader.api.Screens;
 import dev.xavier.stein.loader.api.SteinMod;
 import dev.xavier.stein.loader.api.event.ClientTick;
@@ -99,6 +100,26 @@ public final class SteinHud implements SteinMod {
     private final long startNanos = System.nanoTime();
     private boolean debugEditorOpened;
 
+    /**
+     * {@code -Dsteinhud.debugCrosshairLooksEverySec=N}: puts the next ready-made crosshair look
+     * every N seconds once a world is in (screenshots of every look in one run).
+     */
+    private static final long DEBUG_LOOKS_EVERY =
+            Long.getLong("steinhud.debugCrosshairLooksEverySec", -1L);
+
+    private int debugLook = -1;
+    private long debugLookAt;
+
+    /**
+     * {@code -Dsteinhud.debugPanel=Page@N}: opens the Panel on that page N seconds after the game
+     * started, once a world is in (screenshots of the pages with no clicking).
+     */
+    private static final String DEBUG_PANEL = System.getProperty("steinhud.debugPanel", "");
+
+    private static final int DEBUG_PANEL_AT = DEBUG_PANEL.lastIndexOf('@');
+
+    private boolean debugPanelOpened;
+
     public SteinHud() {
         Events.on(GameStarted.class, e -> start());
         // A new resource pack: the language, whose names the texts hold, may have changed.
@@ -134,6 +155,25 @@ public final class SteinHud implements SteinMod {
             debugEditorOpened = true;
             Screens.open(new CrosshairEditor(this, null));
         }
+        int at = DEBUG_PANEL_AT;
+        if (at > 0
+                && !debugPanelOpened
+                && Entities.self() != null
+                && System.nanoTime() - startNanos
+                        >= Long.parseLong(DEBUG_PANEL.substring(at + 1)) * 1_000_000_000L) {
+            debugPanelOpened = true;
+            Panel.open(null, DEBUG_PANEL.substring(0, at));
+        }
+        if (DEBUG_LOOKS_EVERY > 0 && Entities.self() != null) {
+            long now = System.nanoTime();
+            if (now >= debugLookAt) {
+                debugLookAt = now + DEBUG_LOOKS_EVERY * 1_000_000_000L;
+                debugLook = (debugLook + 1) % CrosshairPresets.KEYS.length;
+                CrosshairPresets.apply(debugLook, config.crosshair);
+                crosshair.invalidate();
+                log.info("crosshair look " + CrosshairPresets.KEYS[debugLook]);
+            }
+        }
     }
 
     private void start() {
@@ -147,6 +187,7 @@ public final class SteinHud implements SteinMod {
         stats = new StatsBlock(config.stats, this);
         Hud.register(stats);
         Hud.register(new InventoryView(config.inventory, this));
+        Hud.register(new SteinLogo(config.logo, this));
         tabList = new TabList(config.tab, log);
         diagnostics = new TabDiagnostics(this);
         applyInventoryEffects();

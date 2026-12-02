@@ -168,11 +168,10 @@ final class CrosshairEditor extends GuiScreen {
         Render.gradient(gridX + half, previewY, half, PREVIEW_H, 0xFFFFFFFF, 0xFF7FB8C4, true);
         CrosshairDrawer d = mod.crosshair();
         float s = d.cellSize();
-        float total = d.size() * s;
+        float cy = previewY + PREVIEW_H / 2;
         Render.clip(gridX, previewY, w, PREVIEW_H);
-        float cy = previewY + (PREVIEW_H - total) / 2;
-        d.draw(gridX + (half - total) / 2, cy, s);
-        d.draw(gridX + half + (half - total) / 2, cy, s);
+        d.drawAt(gridX + half / 2, cy, s, CrosshairState.NOTHING, 0);
+        d.drawAt(gridX + half + half / 2, cy, s, CrosshairState.NOTHING, 0);
         Render.unclip();
     }
 

@@ -39,6 +39,7 @@ public final class HudConfig {
     public Stats stats = new Stats();
     public TabConfig tab = new TabConfig();
     public Crosshair crosshair = new Crosshair();
+    public Logo logo = new Logo();
 
     /**
      * Place and common options of an element. Place, scale and enabled now belong to the Loader's
@@ -276,10 +277,39 @@ public final class HudConfig {
         }
     }
 
+    /** The Stein logo, an element of its own on the grid. Off by default (the Loader's rule). */
+    public static final class Logo extends Placement {
+        /** The logo's opacity, in percent. */
+        public int opacity = 100;
+
+        public Logo() {
+            resetPosition();
+            showInChat = true;
+            enabled = false;
+        }
+
+        @Override
+        void resetPosition() {
+            anchorX = 2;
+            anchorY = 0;
+            x = -2;
+            y = 2;
+            scale = 1.0F;
+        }
+
+        @Override
+        Placement fresh() {
+            return new Logo();
+        }
+    }
+
     /**
      * The custom crosshair, drawn in place of the game's (see {@link CrosshairDrawer}). Off by
-     * default; once on, every option starts at what the game does (white, inverted like the game's,
-     * the game's size and place, shown in third person and under screens).
+     * default; once on, every option starts at what the game does (white, inverting what is behind
+     * it like the game's, the game's size and place, shown in third person and under screens).
+     *
+     * <p>The fields from {@link #shape} on came later: a file without them gets these defaults,
+     * which keep the look it had (the drawing).
      */
     public static final class Crosshair {
         public boolean enabled = false;
@@ -290,7 +320,7 @@ public final class HudConfig {
         /** ARGB; the alpha is the opacity. */
         public int color = 0xFFFFFFFF;
 
-        /** A one-cell edge around the painted cells. */
+        /** An edge around the painted cells, {@link #outlineWidth} cells wide. */
         public boolean outline = false;
 
         public int outlineColor = 0xFF000000;
@@ -314,18 +344,130 @@ public final class HudConfig {
 
         public boolean mirrorY = true;
 
-        /** Everything back to {@code d} but whether it is on and the favorites. */
+        /** One of the {@link CrosshairShape} kinds; the drawing ({@link #pattern}) by default. */
+        public int shape = CrosshairShape.DRAWING;
+
+        /** The length of the left and right arms, in cells. */
+        public int armLengthX = 4;
+
+        /** The length of the top and bottom arms, in cells. */
+        public int armLengthY = 4;
+
+        /** How thick the left and right arms are, in cells. */
+        public int thicknessX = 1;
+
+        /** How thick the top and bottom arms are, in cells. */
+        public int thicknessY = 1;
+
+        /** The empty cells between the middle and the left and right arms. */
+        public int gapX = 0;
+
+        /** The empty cells between the middle and the top and bottom arms. */
+        public int gapY = 0;
+
+        /** Degrees, clockwise. */
+        public int rotation = 0;
+
+        /** A dot in the middle, on top of the shape. */
+        public boolean dot = false;
+
+        /** The dot's side, in cells. */
+        public int dotSize = 1;
+
+        /** The dot's color code (0-9, a-f); empty = the crosshair's. */
+        public String dotColor = "";
+
+        /** The outline's width, in cells. */
+        public int outlineWidth = 1;
+
+        /** Everything's opacity, in percent, on top of each color's own. */
+        public int opacity = 100;
+
+        /** Another color while aiming at a player, an ally, a mob or a block. */
+        public boolean colorByTarget = false;
+
+        /** The color codes for each target; empty = the crosshair's. */
+        public String colorPlayer = "c";
+
+        public String colorAlly = "a";
+        public String colorMob = "6";
+        public String colorBlock = "";
+
+        /** The arms open while moving, in the air and when swinging (only the drawing moves). */
+        public boolean dynamic = false;
+
+        /** How far the arms open at most, in cells. */
+        public int spread = 3;
+
+        /** Hidden while holding a bow. */
+        public boolean hideWithBow = false;
+
+        /** The player's named looks ({@link CrosshairProfiles}). */
+        public List<Profile> profiles = new ArrayList<>();
+
+        /** A saved look: a name and the look's fields as JSON. */
+        public static final class Profile {
+            public String name;
+            public String look;
+        }
+
+        /**
+         * Every option back to {@code d}: the look, the behaviour and whether it is on. The
+         * favorites and the profiles stay: they are the player's own work, not options.
+         */
+        void restoreAll(Crosshair d) {
+            enabled = d.enabled;
+            restoreLook(d);
+            restoreBehaviour(d);
+        }
+
+        /** The look (what a profile keeps) back to {@code d}. */
         void restoreLook(Crosshair d) {
             pattern = d.pattern;
             color = d.color;
-            outline = d.outline;
-            outlineColor = d.outlineColor;
             invert = d.invert;
             scale = d.scale;
-            hideThirdPerson = d.hideThirdPerson;
-            hideInScreens = d.hideInScreens;
             mirrorX = d.mirrorX;
             mirrorY = d.mirrorY;
+            shape = d.shape;
+            opacity = d.opacity;
+            restoreShape(d);
+            restoreColors(d);
+        }
+
+        /** The arms, the rotation and the dot back to {@code d}. */
+        void restoreShape(Crosshair d) {
+            armLengthX = d.armLengthX;
+            armLengthY = d.armLengthY;
+            thicknessX = d.thicknessX;
+            thicknessY = d.thicknessY;
+            gapX = d.gapX;
+            gapY = d.gapY;
+            rotation = d.rotation;
+            dot = d.dot;
+            dotSize = d.dotSize;
+            dotColor = d.dotColor;
+        }
+
+        /** The outline and the colors by target back to {@code d}. */
+        void restoreColors(Crosshair d) {
+            outline = d.outline;
+            outlineColor = d.outlineColor;
+            outlineWidth = d.outlineWidth;
+            colorByTarget = d.colorByTarget;
+            colorPlayer = d.colorPlayer;
+            colorAlly = d.colorAlly;
+            colorMob = d.colorMob;
+            colorBlock = d.colorBlock;
+        }
+
+        /** When it shows and how it moves back to {@code d}. */
+        void restoreBehaviour(Crosshair d) {
+            hideThirdPerson = d.hideThirdPerson;
+            hideInScreens = d.hideInScreens;
+            hideWithBow = d.hideWithBow;
+            dynamic = d.dynamic;
+            spread = d.spread;
         }
 
         void repair() {
@@ -337,7 +479,44 @@ public final class HudConfig {
             while (favorites.size() > CrosshairPattern.MAX_FAVORITES) {
                 favorites.remove(favorites.size() - 1);
             }
+            if (profiles == null) {
+                profiles = new ArrayList<>();
+            }
+            profiles.removeIf(
+                    p -> p == null || p.name == null || p.name.isEmpty() || p.look == null);
+            while (profiles.size() > CrosshairProfiles.MAX) {
+                profiles.remove(profiles.size() - 1);
+            }
             scale = Math.max(0, Math.min(CrosshairPattern.MAX_SCALE, scale));
+            shape = shape >= 0 && shape < CrosshairShape.COUNT ? shape : CrosshairShape.DRAWING;
+            armLengthX = clamp(armLengthX, 0, CrosshairShape.MAX_LENGTH);
+            armLengthY = clamp(armLengthY, 0, CrosshairShape.MAX_LENGTH);
+            thicknessX = clamp(thicknessX, 1, CrosshairShape.MAX_THICKNESS);
+            thicknessY = clamp(thicknessY, 1, CrosshairShape.MAX_THICKNESS);
+            gapX = clamp(gapX, 0, CrosshairShape.MAX_GAP);
+            gapY = clamp(gapY, 0, CrosshairShape.MAX_GAP);
+            rotation = ((rotation % 360) + 360) % 360;
+            dotSize = clamp(dotSize, 1, CrosshairShape.MAX_DOT);
+            outlineWidth = clamp(outlineWidth, 1, CrosshairShape.MAX_OUTLINE);
+            opacity = clamp(opacity, 0, 100);
+            spread = clamp(spread, 1, CrosshairShape.MAX_SPREAD);
+            dotColor = code(dotColor);
+            colorPlayer = code(colorPlayer);
+            colorAlly = code(colorAlly);
+            colorMob = code(colorMob);
+            colorBlock = code(colorBlock);
+        }
+
+        private static int clamp(int v, int min, int max) {
+            return Math.max(min, Math.min(max, v));
+        }
+
+        /** A color code (one of 0-9, a-f), or empty for "the crosshair's". */
+        private static String code(String c) {
+            if (c == null || c.length() != 1 || "0123456789abcdef".indexOf(c.charAt(0)) < 0) {
+                return "";
+            }
+            return c;
         }
     }
 
@@ -369,7 +548,11 @@ public final class HudConfig {
             crosshair = new Crosshair();
         }
         crosshair.repair();
-        for (Placement p : new Placement[] {armor, effects, direction, inventory, stats}) {
+        if (logo == null) {
+            logo = new Logo();
+        }
+        logo.opacity = Math.max(0, Math.min(100, logo.opacity));
+        for (Placement p : new Placement[] {armor, effects, direction, inventory, stats, logo}) {
             if (!(p.scale >= 0.25F && p.scale <= 4.0F)) {
                 p.scale = 1.0F;
             }
