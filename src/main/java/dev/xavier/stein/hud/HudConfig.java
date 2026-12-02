@@ -16,11 +16,10 @@ import java.util.List;
  * HudConfigFile}). The field names, here and in the nested classes, are the JSON keys players
  * already have: do not rename them.
  *
- * <p>The defaults come from the configuration the player used with the original mods
- * (armorstatushud.cfg, statuseffecthud.cfg, DirectionHUD.cfg): armor horizontal at the bottom
- * centre (just above the game's armor bar); effects at the middle left; direction at the top
- * centre. Those without an original mod: performance at the top left, and the inventory, small, at
- * the bottom right. The packaged defaults ({@code assets/steinhud/defaults.json}) take precedence.
+ * <p>The defaults: armor horizontal at the bottom centre (just above the game's armor bar); effects
+ * at the middle left; direction at the top centre; performance at the top left; and the inventory,
+ * small, at the bottom right. The packaged defaults ({@code assets/steinhud/defaults.json}) take
+ * precedence.
  */
 public final class HudConfig {
 
@@ -30,7 +29,7 @@ public final class HudConfig {
     /** Snap to the grid, the edges and the screen centre when dragging. */
     public boolean snap = true;
 
-    /** Hide the HUD with the F3 screen open, like the original mods. */
+    /** Hide the HUD with the F3 screen open. */
     public boolean hideWithDebug = true;
 
     public Armor armor = new Armor();
@@ -71,7 +70,7 @@ public final class HudConfig {
         abstract Placement fresh();
     }
 
-    /** ArmorStatusHUD: armor and the held item, with durability. */
+    /** Armor and the held item, with durability. */
     public static final class Armor extends Placement {
         public boolean horizontal = true;
         public boolean itemName = false;
@@ -106,8 +105,8 @@ public final class HudConfig {
 
         @Override
         void resetPosition() {
-            // Bottom centre like the player's ArmorStatusHUD, but above the game's armor bar (49 px
-            // from the edge): at the original's 41 px, with armor on, the icons covered the bar.
+            // Bottom centre, above the game's armor bar (49 px from the edge): at 41 px, with armor
+            // on, the icons covered the bar.
             anchorX = 1;
             anchorY = 2;
             x = 0;
@@ -121,7 +120,7 @@ public final class HudConfig {
         }
     }
 
-    /** StatusEffectHUD: active effects, with icon, name and duration. */
+    /** Active effects, with icon, name and duration. */
     public static final class Effects extends Placement {
         /** Takes the effect list out of the inventory (and the screen's shift to the side). */
         public boolean hideInventoryList = true;
@@ -156,7 +155,7 @@ public final class HudConfig {
         }
     }
 
-    /** DirectionHUD: a compass with the direction the player faces. */
+    /** A compass with the direction the player faces. */
     public static final class Compass extends Placement {
         /** 0 strip, 1 strip without background, 2 text, 3 strip with degrees. */
         public int style = 1;

@@ -20,10 +20,9 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Armor and the held item, with durability (what ArmorStatusHUD did): a horizontal or vertical
- * list, the item's name, the durability bar, how many of the held item there are (arrows for a
- * bow), durability as a value, "value/max" or a percentage, and colors by durability threshold
- * ({@link DamageColors}).
+ * Armor and the held item, with durability: a horizontal or vertical list, the item's name, the
+ * durability bar, how many of the held item there are (arrows for a bow), durability as a value,
+ * "value/max" or a percentage, and colors by durability threshold ({@link DamageColors}).
  *
  * <p>Drawn every frame, but its texts only change with the items: each entry keeps its text, count
  * and width, built again only when its stack, the stack's damage or size, the settings or the

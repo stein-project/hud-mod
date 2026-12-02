@@ -20,8 +20,8 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * Active effects (what StatusEffectHUD did): icon, name with level, duration, name and duration
- * colors, icon and duration blinking in the last seconds, and taking the list out of the inventory.
+ * Active effects: icon, name with level, duration, name and duration colors, icon and duration
+ * blinking in the last seconds, and taking the list out of the inventory.
  *
  * <p>Each row keeps its texts and widths: the name is translated again only when the effect or its
  * level changes, the duration once a second (it is written in whole seconds), and both when the

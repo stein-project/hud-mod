@@ -16,9 +16,8 @@ import dev.xavier.stein.loader.api.helpers.Colors;
 import java.util.List;
 
 /**
- * A compass (what DirectionHUD did): a strip with the cardinal points that runs with the gaze, a
- * colored marker at the centre and styles (DirectionHUD swapped the compass image; here the strip
- * is drawn, with no texture).
+ * A compass: a strip with the cardinal points that runs with the gaze, a colored marker at the
+ * centre and styles (the strip is drawn, with no texture).
  */
 final class Direction extends HudElement {
 

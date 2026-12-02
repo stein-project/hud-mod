@@ -25,6 +25,7 @@ import dev.xavier.stein.loader.api.event.MouseInput;
 import dev.xavier.stein.loader.api.event.PlayerListDraw;
 import dev.xavier.stein.loader.api.event.ResourcesReloaded;
 import dev.xavier.stein.loader.api.event.SlotChanged;
+import dev.xavier.stein.loader.api.event.Subscription;
 import dev.xavier.stein.loader.api.event.WindowItems;
 
 import net.minecraft.client.gui.GuiPlayerTabOverlay;
@@ -51,6 +52,18 @@ public final class SteinHud implements SteinMod {
     private TabList tabList;
     private TabDiagnostics diagnostics;
     private final CrosshairDrawer crosshair = new CrosshairDrawer(this);
+
+    /**
+     * The listeners that leave the game's crosshair out and draw ours: only while the custom
+     * crosshair is on, so with it off (the default) the game's HUD parts announce nothing to the
+     * HUD and no drawing session is opened for it.
+     */
+    private Subscription crosshairListener;
+
+    private Subscription crosshairDraw;
+
+    /** The game was about to draw its crosshair this frame and ours goes in its place. */
+    private boolean crosshairDue;
 
     /** This frame's Tab list request: the screen width (-1 without a request). */
     private int pendingWidth = -1;
@@ -101,7 +114,6 @@ public final class SteinHud implements SteinMod {
                         stats.click(e.button());
                     }
                 });
-        Events.on(HudElementDraw.Pre.class, this::crosshair);
         Events.on(PlayerListDraw.class, this::playerList);
         Events.on(HudDraw.Top.class, e -> drawTabList());
     }
@@ -138,6 +150,7 @@ public final class SteinHud implements SteinMod {
         tabList = new TabList(config.tab, log);
         diagnostics = new TabDiagnostics(this);
         applyInventoryEffects();
+        syncCrosshairListener();
         log.info("started (" + configFile + ")");
     }
 
@@ -145,6 +158,7 @@ public final class SteinHud implements SteinMod {
     @Override
     public void onSuspend() {
         Game.setInventoryEffectsHidden(false);
+        crosshairDue = false;
         // The game's crosshair comes back by itself: the mod's listeners stop with it.
         crosshair.release();
     }
@@ -163,7 +177,23 @@ public final class SteinHud implements SteinMod {
     /** The crosshair's settings changed: saved, and its drawing built again. */
     void crosshairChanged() {
         crosshair.invalidate();
+        syncCrosshairListener();
         save();
+    }
+
+    /** Listens to the game's crosshair only while the custom one is on. */
+    private void syncCrosshairListener() {
+        boolean on = config.crosshair.enabled;
+        if (on && crosshairListener == null) {
+            crosshairListener = Events.on(HudElementDraw.Pre.class, this::crosshair);
+            crosshairDraw = Events.on(HudDraw.UnderGrid.class, e -> drawCrosshair());
+        } else if (!on && crosshairListener != null) {
+            crosshairListener.remove();
+            crosshairDraw.remove();
+            crosshairListener = null;
+            crosshairDraw = null;
+            crosshairDue = false;
+        }
     }
 
     CrosshairDrawer crosshair() {
@@ -171,13 +201,22 @@ public final class SteinHud implements SteinMod {
     }
 
     /**
-     * The custom crosshair in place of the game's, in the middle of the screen (with it off, the
-     * game's stays). The game only announces its crosshair where it would show one (not with F3, in
+     * The game is about to draw its crosshair: it stays out, and ours is drawn after the game's HUD
+     * ({@link #drawCrosshair}), where it always was, over the game's parts and in a drawing session
+     * of its own. The game only announces its crosshair where it would show one (not with F3, in
      * spectator only over an entity), so ours follows the same rules.
      */
     private void crosshair(HudElementDraw.Pre e) {
-        if (e.element() == HudElementDraw.Element.CROSSHAIR && config.crosshair.enabled) {
+        if (e.element() == HudElementDraw.Element.CROSSHAIR) {
             e.cancel();
+            crosshairDue = true;
+        }
+    }
+
+    /** The custom crosshair in the middle of the screen, when the game left its own out. */
+    private void drawCrosshair() {
+        if (crosshairDue) {
+            crosshairDue = false;
             crosshair.frame();
         }
     }
