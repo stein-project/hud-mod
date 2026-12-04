@@ -33,13 +33,29 @@ final class CrosshairPage {
 
     private final SteinHud mod;
 
-    /** The name typed for the next profile save, and the profile loaded last. */
+    /** The name typed for the next profile save (the last one saved or loaded, at first). */
     private static String profileName = "";
 
-    private static String loadedProfile;
+    /** A click on a profile deletes it instead of loading it. */
+    private static boolean deleting;
 
-    /** The ready-made look applied last, or -1. */
+    /**
+     * Where the ready-made looks' round is: -1 none, 0 the player's own look from before the round
+     * ({@link #yours}), then {@link CrosshairPresets#KEYS} from 1.
+     */
     private static int lastLook = -1;
+
+    /** The look the player had when the round of ready-made looks started. */
+    private static HudConfig.Crosshair yours;
+
+    /** {@link SteinHud#crosshairStamp} right after the last ready-made look: changed since? */
+    private static int lookStamp;
+
+    /** The profile names, kept until the profiles change (not a new list every Panel frame). */
+    private List<String> names = Collections.emptyList();
+
+    private List<HudConfig.Crosshair.Profile> namesOf;
+    private int namesStamp;
 
     CrosshairPage(SteinHud mod) {
         this.mod = mod;
@@ -81,17 +97,7 @@ final class CrosshairPage {
                                 })
                         .visibleWhen(on));
         page.option(
-                Option.action(
-                                T.tr("crosshair.look"),
-                                () ->
-                                        lastLook < 0
-                                                ? T.tr("crosshair.look.pick")
-                                                : T.tr(CrosshairPresets.KEYS[lastLook]),
-                                () -> {
-                                    lastLook = (lastLook + 1) % CrosshairPresets.KEYS.length;
-                                    CrosshairPresets.apply(lastLook, c());
-                                    mod.crosshairChanged();
-                                })
+                Option.action(T.tr("crosshair.look"), this::lookName, this::nextLook)
                         .describe(T.tr("crosshair.look.desc"))
                         .visibleWhen(on));
         page.option(
@@ -117,7 +123,7 @@ final class CrosshairPage {
                                                 : T.tr("crosshair.scale.px", Math.round(v)))
                         .visibleWhen(on));
         page.option(
-                percent(T.tr("crosshair.opacity"), () -> c().opacity, v -> c().opacity = v)
+                percent(T.tr("crosshair.opacityAll"), () -> c().opacity, v -> c().opacity = v)
                         .visibleWhen(on));
         page.option(
                 argb(T.tr("crosshair.color"), () -> c().color, v -> c().color = v).visibleWhen(on));
@@ -136,6 +142,36 @@ final class CrosshairPage {
                                     mod.crosshairChanged();
                                 })
                         .visibleWhen(on));
+    }
+
+    /** The ready-made look in place now, or "click to try" once the player changed it. */
+    private String lookName() {
+        if (lastLook < 0 || mod.crosshairStamp != lookStamp) {
+            return T.tr("crosshair.look.pick");
+        }
+        return lastLook == 0
+                ? T.tr("crosshair.look.yours")
+                : T.tr(CrosshairPresets.KEYS[lastLook - 1]);
+    }
+
+    /**
+     * The next ready-made look. A round starts with the player's own look kept aside, and comes
+     * back to it after the last one: trying never loses a drawing or a color.
+     */
+    private void nextLook() {
+        if (lastLook < 0 || mod.crosshairStamp != lookStamp) {
+            yours = new HudConfig.Crosshair();
+            yours.restoreLook(c());
+            lastLook = 0;
+        }
+        lastLook = (lastLook + 1) % (CrosshairPresets.KEYS.length + 1);
+        if (lastLook == 0) {
+            c().restoreLook(yours);
+        } else {
+            CrosshairPresets.apply(lastLook - 1, c());
+        }
+        mod.crosshairChanged();
+        lookStamp = mod.crosshairStamp;
     }
 
     private void shape(Page page) {
@@ -321,56 +357,77 @@ final class CrosshairPage {
 
     private void profiles(Page page) {
         BooleanSupplier on = () -> c().enabled;
+        BooleanSupplier some = () -> c().enabled && !names().isEmpty();
         page.section(T.tr("crosshair.section.profiles"));
         page.option(
                 new Option.Text(
                                 T.tr("crosshair.profile.name"),
                                 T.tr("crosshair.profile.hint"),
                                 () -> profileName,
-                                v -> profileName = v == null ? "" : v)
+                                v -> profileName = typed(v))
                         .visibleWhen(on));
         page.option(
                 Option.action(
                                 T.tr("crosshair.profile.save"),
-                                () -> profileName.trim(),
+                                () ->
+                                        CrosshairProfiles.full(c(), profileName)
+                                                ? T.tr("crosshair.profile.full")
+                                                : profileName.trim(),
                                 () -> {
-                                    if (CrosshairProfiles.save(c(), profileName)) {
-                                        loadedProfile = profileName.trim();
+                                    String saved = CrosshairProfiles.save(c(), profileName);
+                                    if (saved != null) {
+                                        profileName = saved;
                                         mod.crosshairChanged();
                                     }
                                 })
                         .describe(T.tr("crosshair.profile.save.desc"))
                         .visibleWhen(on));
-        Supplier<List<String>> names =
-                () -> c().enabled ? CrosshairProfiles.names(c()) : Collections.<String>emptyList();
+        page.option(
+                Option.toggle(T.tr("crosshair.profile.deleting"), () -> deleting, v -> deleting = v)
+                        .describe(T.tr("crosshair.profile.deleting.desc"))
+                        .visibleWhen(some));
+        // Two lists, one shown at a time: loading and deleting are never the same click.
         page.items(
-                names,
+                () -> c().enabled && !deleting ? names() : Collections.<String>emptyList(),
                 name -> {
                     if (CrosshairProfiles.load(c(), name)) {
-                        loadedProfile = name;
                         profileName = name;
                         mod.crosshairChanged();
                     }
                 },
-                T.tr("crosshair.profile.empty"),
+                "",
                 false);
-        page.option(
-                Option.action(
-                                T.tr("crosshair.profile.delete"),
-                                () -> loadedProfile == null ? "" : loadedProfile,
-                                () -> {
-                                    if (loadedProfile != null) {
-                                        CrosshairProfiles.remove(c(), loadedProfile);
-                                        loadedProfile = null;
-                                        mod.crosshairChanged();
-                                    }
-                                })
-                        .visibleWhen(
-                                () ->
-                                        c().enabled
-                                                && loadedProfile != null
-                                                && CrosshairProfiles.names(c())
-                                                        .contains(loadedProfile)));
+        page.items(
+                () -> c().enabled && deleting ? names() : Collections.<String>emptyList(),
+                name -> {
+                    CrosshairProfiles.remove(c(), name);
+                    if (c().profiles.isEmpty()) {
+                        deleting = false;
+                    }
+                    mod.crosshairChanged();
+                },
+                "",
+                true);
+    }
+
+    /** The profile names, read again only after a change. */
+    private List<String> names() {
+        if (namesOf != c().profiles || namesStamp != mod.crosshairStamp) {
+            namesOf = c().profiles;
+            namesStamp = mod.crosshairStamp;
+            names = CrosshairProfiles.names(c());
+        }
+        return names;
+    }
+
+    /** What the name field keeps: never longer than a profile name can be. */
+    private static String typed(String v) {
+        if (v == null) {
+            return "";
+        }
+        return v.length() > CrosshairProfiles.MAX_NAME
+                ? v.substring(0, CrosshairProfiles.MAX_NAME)
+                : v;
     }
 
     /** The shapes with arms, sides or a ring: the measures apply. */

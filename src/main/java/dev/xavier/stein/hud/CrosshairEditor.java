@@ -168,10 +168,11 @@ final class CrosshairEditor extends GuiScreen {
         Render.gradient(gridX + half, previewY, half, PREVIEW_H, 0xFFFFFFFF, 0xFF7FB8C4, true);
         CrosshairDrawer d = mod.crosshair();
         float s = d.cellSize();
-        float cy = previewY + PREVIEW_H / 2;
+        // On whole screen pixels, as in the game: a half-pixel centre makes the cells uneven.
+        float cy = d.snap(previewY + PREVIEW_H / 2);
         Render.clip(gridX, previewY, w, PREVIEW_H);
-        d.drawAt(gridX + half / 2, cy, s, CrosshairState.NOTHING, 0);
-        d.drawAt(gridX + half + half / 2, cy, s, CrosshairState.NOTHING, 0);
+        d.drawAt(d.snap(gridX + half / 2), cy, s, CrosshairState.NOTHING, 0);
+        d.drawAt(d.snap(gridX + half + half / 2), cy, s, CrosshairState.NOTHING, 0);
         Render.unclip();
     }
 

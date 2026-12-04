@@ -10,54 +10,74 @@ package dev.xavier.stein.hud;
 
 /**
  * Ready-made looks, a starting point to tweak from: each one starts from the default look and
- * changes a few options. When it shows and the profiles are left alone.
+ * changes a few options. The player's own work stays: the pixel drawing (with its mirrors), the
+ * size and the overall opacity, as do when it shows and the profiles; only the game's look (the
+ * last) is the default look whole. The Panel also keeps the look from before the first try, to put
+ * back ({@link CrosshairPage}).
  */
 final class CrosshairPresets {
 
     /** The looks' lang keys, in order. */
     static final String[] KEYS = {
-        "crosshair.look.game",
         "crosshair.look.plus",
         "crosshair.look.dot",
         "crosshair.look.ring",
         "crosshair.look.brackets",
         "crosshair.look.x",
-        "crosshair.look.bold"
+        "crosshair.look.bold",
+        "crosshair.look.game"
     };
+
+    /** The game's own look: the default one, drawing included. */
+    private static final int GAME = 6;
 
     private CrosshairPresets() {}
 
     /** Puts look {@code i} on {@code c}. */
     static void apply(int i, HudConfig.Crosshair c) {
+        if (i == GAME) {
+            c.restoreLook(HudConfigFile.defaults().crosshair);
+            return;
+        }
+        String pattern = c.pattern;
+        boolean mirrorX = c.mirrorX;
+        boolean mirrorY = c.mirrorY;
+        int scale = c.scale;
+        int opacity = c.opacity;
         c.restoreLook(HudConfigFile.defaults().crosshair);
+        c.pattern = pattern;
+        c.mirrorX = mirrorX;
+        c.mirrorY = mirrorY;
+        c.scale = scale;
+        c.opacity = opacity;
         switch (i) {
-            case 1 -> {
+            case 0 -> {
                 arms(c, CrosshairShape.CROSS, 4, 1, 2);
                 outlined(c);
             }
-            case 2 -> {
+            case 1 -> {
                 c.shape = CrosshairShape.DOT;
                 c.dotSize = 2;
                 outlined(c);
             }
-            case 3 -> {
+            case 2 -> {
                 arms(c, CrosshairShape.CIRCLE, 2, 1, 3);
                 c.dot = true;
                 outlined(c);
             }
-            case 4 -> {
+            case 3 -> {
                 arms(c, CrosshairShape.BRACKETS, 3, 1, 2);
                 c.dot = true;
                 outlined(c);
             }
-            case 5 -> arms(c, CrosshairShape.X_SHAPE, 3, 1, 1);
-            case 6 -> {
+            case 4 -> arms(c, CrosshairShape.X_SHAPE, 3, 1, 1);
+            case 5 -> {
                 arms(c, CrosshairShape.CROSS, 5, 2, 3);
                 c.dot = true;
                 c.dotSize = 2;
                 outlined(c);
             }
-            default -> {} // the game's: the default look itself
+            default -> {}
         }
     }
 

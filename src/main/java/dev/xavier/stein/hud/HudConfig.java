@@ -9,7 +9,9 @@
 package dev.xavier.stein.hud;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The HUD's settings, {@code config/steinhud.json} in the game folder (read and written by {@link
@@ -411,16 +413,6 @@ public final class HudConfig {
             public String look;
         }
 
-        /**
-         * Every option back to {@code d}: the look, the behaviour and whether it is on. The
-         * favorites and the profiles stay: they are the player's own work, not options.
-         */
-        void restoreAll(Crosshair d) {
-            enabled = d.enabled;
-            restoreLook(d);
-            restoreBehaviour(d);
-        }
-
         /** The look (what a profile keeps) back to {@code d}. */
         void restoreLook(Crosshair d) {
             pattern = d.pattern;
@@ -482,8 +474,16 @@ public final class HudConfig {
             if (profiles == null) {
                 profiles = new ArrayList<>();
             }
+            // A hand-edited file: names kept as saving keeps them, one profile per name.
+            Set<String> seen = new HashSet<>();
             profiles.removeIf(
-                    p -> p == null || p.name == null || p.name.isEmpty() || p.look == null);
+                    p -> {
+                        if (p == null || p.name == null || p.look == null) {
+                            return true;
+                        }
+                        p.name = CrosshairProfiles.normalize(p.name);
+                        return p.name.isEmpty() || !seen.add(p.name);
+                    });
             while (profiles.size() > CrosshairProfiles.MAX) {
                 profiles.remove(profiles.size() - 1);
             }

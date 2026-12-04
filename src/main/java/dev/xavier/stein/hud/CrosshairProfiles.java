@@ -35,18 +35,31 @@ final class CrosshairProfiles {
         return out;
     }
 
+    /** The name as it is kept: no spaces around it, at most {@link #MAX_NAME} characters. */
+    static String normalize(String name) {
+        String n = name == null ? "" : name.trim();
+        return n.length() > MAX_NAME ? n.substring(0, MAX_NAME).trim() : n;
+    }
+
+    /** Saving {@code name} would need one more profile and there are {@link #MAX} already. */
+    static boolean full(HudConfig.Crosshair c, String name) {
+        if (c.profiles.size() < MAX) {
+            return false;
+        }
+        String n = normalize(name);
+        return !n.isEmpty() && find(c, n) == null;
+    }
+
     /**
      * Saves the current look as {@code name}.
      *
-     * @return false when the name is empty or there is no room for one more
+     * @return the name it was kept under, or null when the name is empty or there is no room for
+     *     one more
      */
-    static boolean save(HudConfig.Crosshair c, String name) {
-        String n = name == null ? "" : name.trim();
+    static String save(HudConfig.Crosshair c, String name) {
+        String n = normalize(name);
         if (n.isEmpty()) {
-            return false;
-        }
-        if (n.length() > MAX_NAME) {
-            n = n.substring(0, MAX_NAME);
+            return null;
         }
         HudConfig.Crosshair look = new HudConfig.Crosshair();
         look.restoreLook(c);
@@ -55,14 +68,14 @@ final class CrosshairProfiles {
         HudConfig.Crosshair.Profile p = find(c, n);
         if (p == null) {
             if (c.profiles.size() >= MAX) {
-                return false;
+                return null;
             }
             p = new HudConfig.Crosshair.Profile();
             p.name = n;
             c.profiles.add(p);
         }
         p.look = GSON.toJson(look);
-        return true;
+        return n;
     }
 
     /** Puts profile {@code name}'s look on the crosshair; false when it cannot be read. */

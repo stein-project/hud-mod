@@ -12,7 +12,8 @@ package dev.xavier.stein.hud;
  * Turns the crosshair's settings into cells: square cells around the middle one, cell (0, 0), split
  * into parts that move apart on their own when the crosshair opens (an arm, a side, a corner, the
  * middle). Every cell belongs to one part only, so nothing is painted twice (twice inverted would
- * cancel out), and each part's outline is the ring of empty cells around it.
+ * cancel out). The outline is the ring of empty cells around every part, with the parts already
+ * moved apart ({@link #outline}), so it stays whole however far the crosshair opens.
  *
  * <p>Only runs when the settings change; the frame draws the meshes built from it.
  */
@@ -58,20 +59,24 @@ final class CrosshairShape {
     /** How many parts were made. */
     int parts;
 
-    /** Each part's cells, and the ring around them (the outline; null without outline). */
+    /** Each part's cells. */
     final Cells[] fill = new Cells[MAX_PARTS];
-
-    final Cells[] edge = new Cells[MAX_PARTS];
 
     /** The direction each part moves in when the crosshair opens (unit length, or 0 for none). */
     final float[] dirX = new float[MAX_PARTS];
 
     final float[] dirY = new float[MAX_PARTS];
 
-    /** The cells some part already painted, and those some outline already has. */
-    private Cells claimed;
+    /**
+     * The point the rotation turns around, in cells: the shape's own middle, half a cell off cell
+     * (0, 0) on an axis whose band is an even number of cells thick.
+     */
+    float pivotX;
 
-    private Cells edged;
+    float pivotY;
+
+    /** The cells some part already painted. */
+    private Cells claimed;
 
     /** The parts of {@code c}'s shape. */
     static CrosshairShape of(HudConfig.Crosshair c) {
@@ -100,6 +105,8 @@ final class CrosshairShape {
                 }
             }
             dotPart = parts - 1;
+            pivotX = lo + (c.dotSize - 1) / 2.0F;
+            pivotY = pivotX;
         }
         switch (c.shape) {
             case DRAWING -> drawing(c);
@@ -111,14 +118,51 @@ final class CrosshairShape {
             case BRACKETS -> square(c, true);
             default -> {}
         }
-        if (c.outline) {
-            edged = new Cells(r);
-            for (int i = 0; i < parts; i++) {
-                edge[i] = ring(fill[i], c.outlineWidth, r);
+        claimed = null;
+    }
+
+    /**
+     * The outline with the parts moved {@code open} cells apart (as {@link #offset} moves them):
+     * the empty cells within {@code w} of a painted one (the eight around, {@code w} times). Built
+     * once per opening in use, when the settings change, never per frame.
+     */
+    Cells outline(int open, int w) {
+        int r = fill[0] == null ? 0 : fill[0].r;
+        Cells moved = new Cells(r + open);
+        for (int i = 0; i < parts; i++) {
+            int ox = offset(dirX[i], open);
+            int oy = offset(dirY[i], open);
+            for (int y = -r; y <= r; y++) {
+                for (int x = -r; x <= r; x++) {
+                    if (fill[i].get(x, y)) {
+                        moved.set(x + ox, y + oy);
+                    }
+                }
             }
         }
-        claimed = null;
-        edged = null;
+        Cells out = new Cells(moved.r);
+        for (int y = -moved.r; y <= moved.r; y++) {
+            for (int x = -moved.r; x <= moved.r; x++) {
+                if (!moved.get(x, y)) {
+                    continue;
+                }
+                for (int dy = -w; dy <= w; dy++) {
+                    for (int dx = -w; dx <= w; dx++) {
+                        int nx = x + dx;
+                        int ny = y + dy;
+                        if (out.inside(nx, ny) && !moved.get(nx, ny)) {
+                            out.set(nx, ny);
+                        }
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Whole cells a part moving along {@code dir} (unit length) goes when open {@code open}. */
+    static int offset(float dir, int open) {
+        return Math.round(dir * open);
     }
 
     /** A new, empty part moving in (dx, dy). */
@@ -147,6 +191,8 @@ final class CrosshairShape {
 
     private void drawing(HudConfig.Crosshair c) {
         CrosshairPattern p = CrosshairPattern.decode(c.pattern);
+        pivotX = 0;
+        pivotY = 0;
         Cells all = part(0, 0);
         int mid = p.middle();
         for (int y = 0; y < p.size(); y++) {
@@ -170,6 +216,8 @@ final class CrosshairShape {
         int ey = by + c.thicknessX - 1;
         int bx = bandStart(c.thicknessY);
         int ex = bx + c.thicknessY - 1;
+        pivotX = (bx + ex) / 2.0F;
+        pivotY = (by + ey) / 2.0F;
         if (c.gapX == 0 || c.gapY == 0) {
             // Without a gap on one axis that line runs through the middle, where the bands cross.
             Cells mid = part(0, 0);
@@ -205,8 +253,15 @@ final class CrosshairShape {
     /** The X: four diagonal arms, one cell per step, as thick as the left and right arms. */
     private void diagonals(HudConfig.Crosshair c) {
         int b = bandStart(c.thicknessX);
+        // Each arm is shifted right by the band: the X is symmetric around the band's middle.
+        pivotX = (2 * b + c.thicknessX - 1) / 2.0F;
+        pivotY = 0;
         if (c.gapX == 0) {
-            claim(part(0, 0), 0, 0);
+            // The middle, as wide as the arms' band: the arms meet on it.
+            Cells mid = part(0, 0);
+            for (int d = b; d < b + c.thicknessX; d++) {
+                claim(mid, d, 0);
+            }
         }
         for (int sy = -1; sy <= 1; sy += 2) {
             for (int sx = -1; sx <= 1; sx += 2) {
@@ -222,9 +277,13 @@ final class CrosshairShape {
 
     /**
      * A ring (an ellipse when the two reaches differ): outer radius gap + length on each axis, as
-     * thick as the left and right arms, in four quarters.
+     * thick as the left and right arms, in four quarters. The cells on the axes go round like a
+     * pinwheel (the top ones to the top-right quarter, the right ones to the bottom-right, and so
+     * on), so the ring opens the same way on every side.
      */
     private void ring(HudConfig.Crosshair c) {
+        pivotX = 0;
+        pivotY = 0;
         double rx = Math.max(1, c.gapX + c.armLengthX) + 0.5;
         double ry = Math.max(1, c.gapY + c.armLengthY) + 0.5;
         double ix = Math.max(0, rx - c.thicknessX);
@@ -236,8 +295,7 @@ final class CrosshairShape {
                 Cells q = part(sx, sy);
                 for (int y = -ey; y <= ey; y++) {
                     for (int x = -ex; x <= ex; x++) {
-                        if ((x != 0 && Integer.signum(x) != sx)
-                                || (y != 0 && Integer.signum(y) != sy)) {
+                        if (!inQuarter(x, y, sx, sy)) {
                             continue;
                         }
                         double outer = sq(x / rx) + sq(y / ry);
@@ -251,6 +309,20 @@ final class CrosshairShape {
         }
     }
 
+    /** Whether (x, y) belongs to the quarter (sx, sy); the middle goes to the first that asks. */
+    private static boolean inQuarter(int x, int y, int sx, int sy) {
+        if (x == 0 && y == 0) {
+            return true;
+        }
+        if (x == 0) {
+            return Integer.signum(y) == sy && sx == -sy;
+        }
+        if (y == 0) {
+            return Integer.signum(x) == sx && sy == sx;
+        }
+        return Integer.signum(x) == sx && Integer.signum(y) == sy;
+    }
+
     private static double sq(double v) {
         return v * v;
     }
@@ -261,6 +333,8 @@ final class CrosshairShape {
      * open.
      */
     private void square(HudConfig.Crosshair c, boolean corners) {
+        pivotX = 0;
+        pivotY = 0;
         int ax = Math.max(1, c.gapX + c.armLengthX);
         int ay = Math.max(1, c.gapY + c.armLengthY);
         int tx = Math.min(c.thicknessX, ay);
@@ -300,38 +374,6 @@ final class CrosshairShape {
                 }
             }
         }
-    }
-
-    /**
-     * The empty cells within {@code w} of a painted one (the eight around, {@code w} times): cells
-     * of any part's fill, and those an earlier part's outline has, are left out.
-     */
-    private Cells ring(Cells p, int w, int r) {
-        Cells out = new Cells(r);
-        for (int y = -r; y <= r; y++) {
-            for (int x = -r; x <= r; x++) {
-                if (!p.get(x, y)) {
-                    continue;
-                }
-                for (int dy = -w; dy <= w; dy++) {
-                    for (int dx = -w; dx <= w; dx++) {
-                        int nx = x + dx;
-                        int ny = y + dy;
-                        if (out.inside(nx, ny) && !claimed.get(nx, ny) && !edged.get(nx, ny)) {
-                            out.set(nx, ny);
-                        }
-                    }
-                }
-            }
-        }
-        for (int y = -r; y <= r; y++) {
-            for (int x = -r; x <= r; x++) {
-                if (out.get(x, y)) {
-                    edged.set(x, y);
-                }
-            }
-        }
-        return out;
     }
 
     /** A square of cells from -r to r on each axis. */

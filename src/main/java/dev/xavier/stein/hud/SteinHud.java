@@ -66,6 +66,12 @@ public final class SteinHud implements SteinMod {
     /** The game was about to draw its crosshair this frame and ours goes in its place. */
     private boolean crosshairDue;
 
+    /**
+     * Counts the crosshair's changes, so the Panel can tell whether the look is still the one it
+     * put.
+     */
+    int crosshairStamp;
+
     /** This frame's Tab list request: the screen width (-1 without a request). */
     private int pendingWidth = -1;
 
@@ -102,7 +108,8 @@ public final class SteinHud implements SteinMod {
 
     /**
      * {@code -Dsteinhud.debugCrosshairLooksEverySec=N}: puts the next ready-made crosshair look
-     * every N seconds once a world is in (screenshots of every look in one run).
+     * every N seconds once a world is in (screenshots of every look in one run). While it is set
+     * nothing is saved, so the looks it puts never reach the player's file.
      */
     private static final long DEBUG_LOOKS_EVERY =
             Long.getLong("steinhud.debugCrosshairLooksEverySec", -1L);
@@ -117,6 +124,9 @@ public final class SteinHud implements SteinMod {
     private static final String DEBUG_PANEL = System.getProperty("steinhud.debugPanel", "");
 
     private static final int DEBUG_PANEL_AT = DEBUG_PANEL.lastIndexOf('@');
+
+    /** The seconds of {@link #DEBUG_PANEL}, or -1 when it is unset or not a number. */
+    private static final long DEBUG_PANEL_SEC = debugPanelSeconds();
 
     private boolean debugPanelOpened;
 
@@ -155,14 +165,12 @@ public final class SteinHud implements SteinMod {
             debugEditorOpened = true;
             Screens.open(new CrosshairEditor(this, null));
         }
-        int at = DEBUG_PANEL_AT;
-        if (at > 0
+        if (DEBUG_PANEL_SEC >= 0
                 && !debugPanelOpened
                 && Entities.self() != null
-                && System.nanoTime() - startNanos
-                        >= Long.parseLong(DEBUG_PANEL.substring(at + 1)) * 1_000_000_000L) {
+                && System.nanoTime() - startNanos >= DEBUG_PANEL_SEC * 1_000_000_000L) {
             debugPanelOpened = true;
-            Panel.open(null, DEBUG_PANEL.substring(0, at));
+            Panel.open(null, DEBUG_PANEL.substring(0, DEBUG_PANEL_AT));
         }
         if (DEBUG_LOOKS_EVERY > 0 && Entities.self() != null) {
             long now = System.nanoTime();
@@ -173,6 +181,17 @@ public final class SteinHud implements SteinMod {
                 crosshair.invalidate();
                 log.info("crosshair look " + CrosshairPresets.KEYS[debugLook]);
             }
+        }
+    }
+
+    private static long debugPanelSeconds() {
+        if (DEBUG_PANEL_AT <= 0) {
+            return -1;
+        }
+        try {
+            return Long.parseLong(DEBUG_PANEL.substring(DEBUG_PANEL_AT + 1));
+        } catch (NumberFormatException e) {
+            return -1;
         }
     }
 
@@ -217,12 +236,13 @@ public final class SteinHud implements SteinMod {
 
     /** The crosshair's settings changed: saved, and its drawing built again. */
     void crosshairChanged() {
+        crosshairStamp++;
         crosshair.invalidate();
         syncCrosshairListener();
         save();
     }
 
-    /** Listens to the game's crosshair only while the custom one is on. */
+    /** Listens to the game's crosshair only while the custom one is on; off, its meshes go. */
     private void syncCrosshairListener() {
         boolean on = config.crosshair.enabled;
         if (on && crosshairListener == null) {
@@ -234,6 +254,7 @@ public final class SteinHud implements SteinMod {
             crosshairListener = null;
             crosshairDraw = null;
             crosshairDue = false;
+            crosshair.release();
         }
     }
 
@@ -263,7 +284,7 @@ public final class SteinHud implements SteinMod {
     }
 
     void save() {
-        if (configFile != null) {
+        if (configFile != null && DEBUG_LOOKS_EVERY <= 0) {
             HudConfigFile.save(config, configFile, log);
         }
         applyInventoryEffects();

@@ -17,10 +17,10 @@ import dev.xavier.stein.loader.api.helpers.Colors;
 
 /**
  * Draws the custom crosshair in place of the game's, in the middle of the screen, from {@link
- * HudConfig.Crosshair}. The shape's parts ({@link CrosshairShape}) become meshes: the outlines
- * once, the fills once per color in use (the crosshair's own and one per kind of target), built
- * again only when the settings change ({@link #invalidate}). A frame only moves and draws them: a
- * handful of calls and no allocation.
+ * HudConfig.Crosshair}. The shape's parts ({@link CrosshairShape}) become meshes: the outline once
+ * per opening in use, the fills once per color in use (the crosshair's own and one per kind of
+ * target), built again only when the settings change ({@link #invalidate}). A frame only moves and
+ * draws them: a handful of calls and no allocation.
  *
  * <p>It follows the game's own rules for when a crosshair shows (not with F3, and in spectator only
  * over an entity: the game announces its crosshair only then); the player's options only take it
@@ -34,7 +34,10 @@ final class CrosshairDrawer {
     private CrosshairShape shape;
     private boolean stale = true;
 
-    private final Mesh[] edges = new Mesh[CrosshairShape.MAX_PARTS];
+    /** The outline per opening (0 closed, up to the widest spread), built when first needed. */
+    private final Mesh[] edges = new Mesh[CrosshairShape.MAX_SPREAD + 1];
+
+    private final boolean[] edgeBuilt = new boolean[CrosshairShape.MAX_SPREAD + 1];
     private final Mesh[][] fills = new Mesh[CrosshairState.COUNT][CrosshairShape.MAX_PARTS];
 
     /** Per color in use and part: the fill inverts what is behind it. */
@@ -42,6 +45,9 @@ final class CrosshairDrawer {
             new boolean[CrosshairState.COUNT][CrosshairShape.MAX_PARTS];
 
     private final boolean[] built = new boolean[CrosshairState.COUNT];
+
+    /** Per color in use: some fill inverts, so the inverting pass is needed. */
+    private final boolean[] anyInverted = new boolean[CrosshairState.COUNT];
 
     // What drawFills draws, inside Render.blend.
     private int drawState;
@@ -73,7 +79,7 @@ final class CrosshairDrawer {
             return;
         }
         int gui = Math.max(1, Render.guiScale());
-        int cellPx = c.scale > 0 ? c.scale : gui;
+        int cellPx = cellPx();
         // Whole screen pixels, the middle cell on the window's middle: the game's crosshair sits
         // on the middle GUI pixel, half a GUI pixel right of and below the true centre on an even
         // window, which a small dot makes visible. Only the drawing moves; the aim is the centre.
@@ -97,30 +103,54 @@ final class CrosshairDrawer {
             buildFills(target);
         }
         HudConfig.Crosshair c = mod.config.crosshair;
+        int o = Math.max(0, Math.min(CrosshairShape.MAX_SPREAD, open));
+        if (c.outline && !edgeBuilt[o]) {
+            edges[o] = cells(shape.outline(o, c.outlineWidth), opacity(c.outlineColor, c));
+            edgeBuilt[o] = true;
+        }
         Render.push();
         Render.translate(cx, cy);
         Render.scale(cell);
         if (c.rotation != 0) {
+            // Around the shape's own middle, which is half a cell off (0, 0) on an axis with an
+            // even band: turning around (0, 0) would carry the shape off the aim.
+            Render.translate(shape.pivotX, shape.pivotY);
             Render.rotate(c.rotation);
+            Render.translate(-shape.pivotX, -shape.pivotY);
         }
-        drawOpen = open;
-        for (int i = 0; i < shape.parts; i++) {
-            if (edges[i] != null) {
-                part(i, edges[i]);
-            }
+        drawOpen = o;
+        if (c.outline && edges[o] != null) {
+            Render.mesh(edges[o]);
         }
         drawState = target;
         drawInverted = false;
         drawFills();
-        drawInverted = true;
-        Render.blend(Blend.INVERT, drawFills);
+        if (anyInverted[target]) {
+            drawInverted = true;
+            Render.blend(Blend.INVERT, drawFills);
+        }
         Render.pop();
     }
 
     /** GUI units per cell at the chosen scale (1 follows the interface). */
     float cellSize() {
+        return (float) cellPx() / Math.max(1, Render.guiScale());
+    }
+
+    /** Screen pixels per cell at the chosen scale. */
+    int cellPx() {
         int scale = mod.config.crosshair.scale;
-        return scale > 0 ? (float) scale / Math.max(1, Render.guiScale()) : 1.0F;
+        return scale > 0 ? scale : Math.max(1, Render.guiScale());
+    }
+
+    /**
+     * {@code v} (GUI units) moved to where a cell centred on it starts on a whole screen pixel, as
+     * the in-game crosshair is: the editor's preview, so its cells look the same.
+     */
+    float snap(float v) {
+        int gui = Math.max(1, Render.guiScale());
+        int px = cellPx();
+        return ((float) Math.floor(v * gui - px / 2.0F) + px / 2.0F) / gui;
     }
 
     private void drawFills() {
@@ -135,8 +165,8 @@ final class CrosshairDrawer {
 
     /** One part's mesh, moved apart by {@link #drawOpen} cells along its direction. */
     private void part(int i, Mesh m) {
-        float dx = Math.round(shape.dirX[i] * drawOpen);
-        float dy = Math.round(shape.dirY[i] * drawOpen);
+        float dx = CrosshairShape.offset(shape.dirX[i], drawOpen);
+        float dy = CrosshairShape.offset(shape.dirY[i], drawOpen);
         if (dx == 0 && dy == 0) {
             Render.mesh(m);
             return;
@@ -155,23 +185,21 @@ final class CrosshairDrawer {
         stale = false;
         HudConfig.Crosshair c = mod.config.crosshair;
         shape = CrosshairShape.of(c);
-        int outline = opacity(c.outlineColor, c);
-        for (int i = 0; i < shape.parts; i++) {
-            edges[i] = shape.edge[i] == null ? null : cells(shape.edge[i], outline);
-        }
     }
 
     /** The fills in one target's colors. */
     private void buildFills(int target) {
         HudConfig.Crosshair c = mod.config.crosshair;
         String code = target == CrosshairState.NOTHING ? "" : targetCode(c, target);
+        anyInverted[target] = false;
         for (int i = 0; i < shape.parts; i++) {
             String own = i == shape.dotPart && !c.dotColor.isEmpty() ? c.dotColor : code;
             boolean invert = c.invert && own.isEmpty();
             int argb = own.isEmpty() ? c.color : (c.color & 0xFF000000) | Colors.rgb(own);
             argb = opacity(argb, c);
-            inverted[target][i] = invert;
             fills[target][i] = cells(shape.fill[i], invert ? inverseColor(argb) : argb);
+            inverted[target][i] = invert;
+            anyInverted[target] |= invert && fills[target][i] != null;
         }
         built[target] = true;
     }
@@ -276,13 +304,19 @@ final class CrosshairDrawer {
         return false;
     }
 
-    /** Frees the meshes (the mod is suspended, or they are about to be built again). */
+    /**
+     * Frees the meshes (the mod is suspended, the crosshair was turned off, or they are about to be
+     * built again).
+     */
     void release() {
-        for (int i = 0; i < CrosshairShape.MAX_PARTS; i++) {
-            if (edges[i] != null) {
-                edges[i].release();
-                edges[i] = null;
+        for (int o = 0; o < edges.length; o++) {
+            if (edges[o] != null) {
+                edges[o].release();
+                edges[o] = null;
             }
+            edgeBuilt[o] = false;
+        }
+        for (int i = 0; i < CrosshairShape.MAX_PARTS; i++) {
             for (int t = 0; t < CrosshairState.COUNT; t++) {
                 if (fills[t][i] != null) {
                     fills[t][i].release();

@@ -51,6 +51,9 @@ final class CrosshairState {
             if (!Entities.isPlayer(e)) {
                 return MOB;
             }
+            // Your group (team or clan, as the Loader reads it) counts as an ally, as on every
+            // other "on your side" check. How the group is told from the name tags is the
+            // Loader's rule: a tag that is not a clan (a rank) is the Loader's to leave out.
             Relation r = Relations.of(e);
             return r == Relation.ALLY || r == Relation.GROUP ? ALLY : PLAYER;
         }
