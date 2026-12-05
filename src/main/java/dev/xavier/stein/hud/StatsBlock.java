@@ -14,6 +14,7 @@ import dev.xavier.stein.loader.api.Players;
 import dev.xavier.stein.loader.api.Render;
 import dev.xavier.stein.loader.api.Screens;
 import dev.xavier.stein.loader.api.Server;
+import dev.xavier.stein.loader.api.helpers.Colors;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -88,7 +89,7 @@ final class StatsBlock extends HudElement {
         this.sensors = new Sensors(mod.log());
     }
 
-    /** A button pressed in the world (0 left, 1 right), from the mod's onMouseInput. */
+    /** A button pressed in the world (0 left, 1 right), from the MouseInput.Post event. */
     void click(int button) {
         long now = System.nanoTime();
         if (button == 0) {
@@ -195,7 +196,7 @@ final class StatsBlock extends HudElement {
     private void build(
             boolean preview, int fps, int ping, int cpu, int gpu, int cpsLeft, int cpsRight) {
         lines.clear();
-        String label = Option.fmt(c.color);
+        String label = Colors.fmt(c.color);
         if (c.fps) {
             lines.add(line(label, "FPS", fpsColor(fps) + fps));
         }
@@ -213,7 +214,7 @@ final class StatsBlock extends HudElement {
         if (c.ping && ping >= 0) {
             String v =
                     (c.colorByValue
-                                    ? Option.fmt(ping <= 80 ? "a" : ping <= 150 ? "e" : "c")
+                                    ? Colors.fmt(ping <= 80 ? "a" : ping <= 150 ? "e" : "c")
                                     : label)
                             + ping
                             + " ms";
@@ -269,8 +270,8 @@ final class StatsBlock extends HudElement {
     /** Green while the number keeps up with the target, yellow down to half of it, red below. */
     private String fpsColor(int fps) {
         return c.colorByValue
-                ? Option.fmt(fps >= target * 0.95F ? "a" : fps >= target * 0.5F ? "e" : "c")
-                : Option.fmt(c.color);
+                ? Colors.fmt(fps >= target * 0.95F ? "a" : fps >= target * 0.5F ? "e" : "c")
+                : Colors.fmt(c.color);
     }
 
     /**
@@ -280,10 +281,10 @@ final class StatsBlock extends HudElement {
      */
     private String worstColor(float ms) {
         if (!c.colorByValue) {
-            return Option.fmt(c.color);
+            return Colors.fmt(c.color);
         }
         float budget = 1000.0F / target;
-        return Option.fmt(ms <= budget * 2 ? "a" : ms <= budget * 4 ? "e" : "c");
+        return Colors.fmt(ms <= budget * 2 ? "a" : ms <= budget * 4 ? "e" : "c");
     }
 
     private static String fmtMs(float ms) {
@@ -300,7 +301,7 @@ final class StatsBlock extends HudElement {
         if (p < 0) {
             return label + "--";
         }
-        return (c.colorByValue ? Option.fmt(p < 70 ? "a" : p < 90 ? "e" : "c") : label) + p + "%";
+        return (c.colorByValue ? Colors.fmt(p < 70 ? "a" : p < 90 ? "e" : "c") : label) + p + "%";
     }
 
     /** The computer's RAM in use and total, in GB; "--" without the information. */
@@ -309,7 +310,7 @@ final class StatsBlock extends HudElement {
             return label + "--";
         }
         int p = (int) Math.min(100, ramUsed * 100 / ramTotal);
-        String color = c.colorByValue ? Option.fmt(p < 70 ? "a" : p < 90 ? "e" : "c") : label;
+        String color = c.colorByValue ? Colors.fmt(p < 70 ? "a" : p < 90 ? "e" : "c") : label;
         double g = 1024.0 * 1024 * 1024;
         return color + T.num(String.format(Locale.ROOT, "%.1f/%.1f GB", ramUsed / g, ramTotal / g));
     }

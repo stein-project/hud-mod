@@ -13,15 +13,16 @@ import dev.xavier.stein.loader.api.Inventory;
 import dev.xavier.stein.loader.api.Option;
 import dev.xavier.stein.loader.api.Render;
 import dev.xavier.stein.loader.api.Stacks;
+import dev.xavier.stein.loader.api.helpers.Colors;
+import dev.xavier.stein.loader.api.helpers.InventoryHelpers;
 
 import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Armor and the held item, with durability (what ArmorStatusHUD did): a horizontal or vertical
- * list, the item's name, the durability bar, how many of the held item there are (arrows for a
- * bow), durability as a value, "value/max" or a percentage, and colors by durability threshold
- * ({@link DamageColors}).
+ * Armor and the held item, with durability: a horizontal or vertical list, the item's name, the
+ * durability bar, how many of the held item there are (arrows for a bow), durability as a value,
+ * "value/max" or a percentage, and colors by durability threshold ({@link DamageColors}).
  *
  * <p>Drawn every frame, but its texts only change with the items: each entry keeps its text, count
  * and width, built again only when its stack, the stack's damage or size, the settings or the
@@ -201,7 +202,7 @@ final class ArmorStatus extends HudElement {
                 t.append(' ');
             }
             int value = "percent".equals(c.thresholdType) ? percent : left;
-            t.append(Option.fmt(colors.of(c.damageColors, value))).append(d);
+            t.append(Colors.fmt(colors.of(c.damageColors, value))).append(d);
         }
         return t.toString();
     }
@@ -243,7 +244,7 @@ final class ArmorStatus extends HudElement {
     private int countOf(Object kind) {
         countKind = kind;
         try {
-            return Inventory.count(sameKind);
+            return InventoryHelpers.count(sameKind);
         } finally {
             countKind = null;
         }

@@ -11,13 +11,13 @@ package dev.xavier.stein.hud;
 import dev.xavier.stein.loader.api.Entities;
 import dev.xavier.stein.loader.api.Option;
 import dev.xavier.stein.loader.api.Render;
+import dev.xavier.stein.loader.api.helpers.Colors;
 
 import java.util.List;
 
 /**
- * A compass (what DirectionHUD did): a strip with the cardinal points that runs with the gaze, a
- * colored marker at the centre and styles (DirectionHUD swapped the compass image; here the strip
- * is drawn, with no texture).
+ * A compass: a strip with the cardinal points that runs with the gaze, a colored marker at the
+ * centre and styles (the strip is drawn, with no texture).
  */
 final class Direction extends HudElement {
 
@@ -80,7 +80,7 @@ final class Direction extends HudElement {
                     || label != textLabel
                     || c.markerColor != textColor
                     || epoch != textBuiltEpoch) {
-                text = Option.fmt(c.markerColor) + LABELS[label] + "§f " + degrees(degrees);
+                text = Colors.fmt(c.markerColor) + LABELS[label] + "§f " + degrees(degrees);
                 textWidth = Render.textWidth(text);
                 textDegrees = degrees;
                 textLabel = label;
@@ -98,7 +98,7 @@ final class Direction extends HudElement {
 
     @Override
     void draw(boolean alignRight) {
-        int marker = 0xFF000000 | Option.rgb(c.markerColor);
+        int marker = 0xFF000000 | Colors.rgb(c.markerColor);
         if (c.style == 2) {
             Render.text(text, 3, 2, 0xFFFFFF, true);
             return;

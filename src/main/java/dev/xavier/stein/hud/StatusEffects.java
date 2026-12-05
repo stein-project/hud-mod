@@ -12,14 +12,16 @@ import dev.xavier.stein.loader.api.Effects;
 import dev.xavier.stein.loader.api.Entities;
 import dev.xavier.stein.loader.api.Option;
 import dev.xavier.stein.loader.api.Render;
+import dev.xavier.stein.loader.api.helpers.Colors;
+import dev.xavier.stein.loader.api.helpers.EffectHelpers;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * Active effects (what StatusEffectHUD did): icon, name with level, duration, name and duration
- * colors, icon and duration blinking in the last seconds, and taking the list out of the inventory.
+ * Active effects: icon, name with level, duration, name and duration colors, icon and duration
+ * blinking in the last seconds, and taking the list out of the inventory.
  *
  * <p>Each row keeps its texts and widths: the name is translated again only when the effect or its
  * level changes, the duration once a second (it is written in whole seconds), and both when the
@@ -113,7 +115,7 @@ final class StatusEffects extends HudElement {
     private void row(int i, Effects.Effect e, boolean all) {
         if (all || rowName[i] == null || rowId[i] != e.id || rowLevel[i] != e.amplifier) {
             String name = Effects.name(e);
-            rowName[i] = Option.fmt(c.nameColor) + name;
+            rowName[i] = Colors.fmt(c.nameColor) + name;
             rowNameW[i] = Render.textWidth(name);
             rowId[i] = e.id;
             rowLevel[i] = e.amplifier;
@@ -122,8 +124,8 @@ final class StatusEffects extends HudElement {
         // The duration is written in whole seconds; -1 for an endless one.
         int seconds = e.permanent ? -1 : e.duration / 20;
         if (all || rowDuration[i] == null || rowSeconds[i] != seconds) {
-            String duration = Effects.durationText(e);
-            rowDuration[i] = Option.fmt(c.durationColor) + duration;
+            String duration = EffectHelpers.durationText(e);
+            rowDuration[i] = Colors.fmt(c.durationColor) + duration;
             rowDurationW[i] = Render.textWidth(duration);
             rowSeconds[i] = seconds;
         }
