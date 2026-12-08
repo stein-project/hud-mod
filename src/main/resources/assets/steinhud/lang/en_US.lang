@@ -45,6 +45,34 @@ steinhud.stats.low=1%% low
 steinhud.stats.colorByValue=Color by value
 steinhud.stats.cps.left=Left
 steinhud.stats.cps.both=Left and right
+steinhud.stats.cps.moved=CPS is an element of its own now: turn "CPS" on in the HUD editor and this line leaves the block
+
+steinhud.cps=CPS
+steinhud.cps.buttons=Buttons
+
+steinhud.keystrokes=Keystrokes
+steinhud.keystrokes.movement=Movement keys
+steinhud.keystrokes.mouse=Mouse buttons
+steinhud.keystrokes.cpsInside=CPS in the mouse buttons
+steinhud.keystrokes.jump=Jump
+steinhud.keystrokes.style=Style
+steinhud.keystrokes.style.stein=Stein
+steinhud.keystrokes.style.custom=Custom
+steinhud.keystrokes.gap=Space between keys
+steinhud.keystrokes.corner=Rounded corners
+steinhud.keystrokes.idle=Key color
+steinhud.keystrokes.idleOpacity=Key opacity
+steinhud.keystrokes.pressed=Pressed key color
+steinhud.keystrokes.pressedOpacity=Pressed key opacity
+steinhud.keystrokes.text=Text color
+steinhud.keystrokes.pressedText=Pressed text color
+steinhud.keystrokes.border=Border
+steinhud.keystrokes.borderColor=Border color
+steinhud.keystrokes.fade=Fade
+steinhud.keystrokes.lmb=LMB
+steinhud.keystrokes.rmb=RMB
+steinhud.keystrokes.mmb=MMB
+steinhud.keystrokes.cps=%d CPS
 
 steinhud.effects.hideInventory=Hide in inventory
 steinhud.effects.name=Name

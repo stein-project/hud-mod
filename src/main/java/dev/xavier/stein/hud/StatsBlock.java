@@ -22,9 +22,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Performance in a single block, like the effects list: FPS, 1% low, peak, ping, CPU, GPU, RAM and
- * CPS, one line per measure (or all on one line), each one on or off. The numbers come out every
- * second; the CPS, every frame.
+ * Performance in a single block, like the effects list: FPS, 1% low, peak, ping, CPU, GPU and RAM,
+ * one line per measure (or all on one line), each one on or off. The numbers come out every second.
  *
  * <ul>
  *   <li>FPS: the F3 number. 1% low and peak (the longest frame of the last second, in ms: the
@@ -38,8 +37,10 @@ import java.util.Locale;
  *   <li>CPU and GPU: the whole system's, the Task Manager's numbers ({@link Sensors}).
  *   <li>RAM: the computer's (the Task Manager's), in use and total, in GB. Never the game's: Java's
  *       goes up and down with garbage collection and tells a player nothing.
- *   <li>CPS: clicks per second in the world, the left button and, if chosen, the right; no limit.
  * </ul>
+ *
+ * <p>The CPS is an element of its own now ({@link CpsDisplay}). Whoever had the CPS line on keeps
+ * it here, updated every frame, until that element is turned on (see {@link HudConfig.Stats#cps}).
  */
 final class StatsBlock extends HudElement {
 
@@ -53,8 +54,6 @@ final class StatsBlock extends HudElement {
     private final List<String> lines = new ArrayList<>();
     private final FrameTimes frames = new FrameTimes();
     private final Sensors sensors;
-    private final ClickCounter left = new ClickCounter();
-    private final ClickCounter right = new ClickCounter();
     private long next;
     private boolean paused;
     private int low = -1;
@@ -87,16 +86,6 @@ final class StatsBlock extends HudElement {
         super("stats", c, mod);
         this.c = c;
         this.sensors = new Sensors(mod.log());
-    }
-
-    /** A button pressed in the world (0 left, 1 right), from the MouseInput.Post event. */
-    void click(int button) {
-        long now = System.nanoTime();
-        if (button == 0) {
-            left.add(now);
-        } else if (button == 1) {
-            right.add(now);
-        }
     }
 
     @Override
@@ -135,8 +124,8 @@ final class StatsBlock extends HudElement {
         }
         int cpu = c.cpu ? percentOf(sensors.cpu()) : 0;
         int gpu = c.gpu ? percentOf(sensors.gpu()) : 0;
-        int cpsLeft = c.cps > 0 ? left.count(now) : 0;
-        int cpsRight = c.cps == 2 ? right.count(now) : 0;
+        int cpsLeft = c.cps > 0 ? clicks().left(now) : 0;
+        int cpsRight = c.cps == 2 ? clicks().right(now) : 0;
         // The lines change a few times a second at most: built again only when a number in them
         // (or a setting) changed, instead of formatting and measuring them every frame.
         int[] k = key;
@@ -362,12 +351,16 @@ final class StatsBlock extends HudElement {
         out.add(Option.toggle("CPU", () -> c.cpu, v -> c.cpu = v));
         out.add(Option.toggle("GPU", () -> c.gpu, v -> c.gpu = v));
         out.add(Option.toggle("RAM", () -> c.ram != 0, v -> c.ram = v ? 1 : 0));
+        // Only for whoever still has the old CPS line: once off, it is gone (the CPS element has
+        // its own options).
         out.add(
                 Option.cycle(
-                        "CPS",
-                        T.all(CPS_MODES),
-                        () -> Math.max(0, Math.min(2, c.cps)),
-                        i -> c.cps = i));
+                                "CPS",
+                                T.all(CPS_MODES),
+                                () -> Math.max(0, Math.min(2, c.cps)),
+                                i -> c.cps = i)
+                        .describe(T.tr("stats.cps.moved"))
+                        .visibleWhen(() -> c.cps > 0));
         out.add(
                 Option.toggle(
                         T.tr("stats.colorByValue"), () -> c.colorByValue, v -> c.colorByValue = v));

@@ -68,6 +68,11 @@ abstract class HudElement implements dev.xavier.stein.loader.api.HudElement {
         return mod.textEpoch;
     }
 
+    /** The HUD's click counters, shared by every element that shows the CPS. */
+    final Clicks clicks() {
+        return mod.clicks;
+    }
+
     /** See {@link SteinHud#inventoryEpoch}. */
     final int inventoryEpoch() {
         return mod.inventoryEpoch;

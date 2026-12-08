@@ -36,9 +36,10 @@ import net.minecraft.scoreboard.Scoreboard;
 import java.io.File;
 
 /**
- * A customizable HUD on the Stein Loader's HUD grid: armor, effects, compass, performance and
- * inventory, plus a custom crosshair and our own Tab list. Right Shift opens the grid editor, which
- * belongs to the Loader (the action bar, the boss bar and the scoreboard live there too).
+ * A customizable HUD on the Stein Loader's HUD grid: armor, effects, compass, performance, CPS,
+ * keystrokes and inventory, plus a custom crosshair and our own Tab list. Right Shift opens the
+ * grid editor, which belongs to the Loader (the action bar, the boss bar and the scoreboard live
+ * there too).
  *
  * <p>Everything listens to the Loader's typed events (registered here, owned by the mod: they stop
  * when it is turned off) and draws with the Render API.
@@ -49,7 +50,10 @@ public final class SteinHud implements SteinMod {
     private final Log log = ctx.log();
     HudConfig config = new HudConfig();
     private File configFile;
-    private StatsBlock stats;
+
+    /** Counted once here, whatever shows them (the CPS element, the keystrokes, the old line). */
+    final Clicks clicks = new Clicks();
+
     private TabList tabList;
     private TabDiagnostics diagnostics;
     private final CrosshairDrawer crosshair = new CrosshairDrawer(this);
@@ -141,8 +145,8 @@ public final class SteinHud implements SteinMod {
         Events.on(
                 MouseInput.Post.class,
                 e -> {
-                    if (stats != null && e.down()) {
-                        stats.click(e.button());
+                    if (e.down()) {
+                        clicks.add(e.button());
                     }
                 });
         Events.on(PlayerListDraw.class, this::playerList);
@@ -158,6 +162,7 @@ public final class SteinHud implements SteinMod {
         if (++ticks % 20 == 0) {
             textEpoch++;
         }
+        finishCpsMove();
         if (DEBUG_EDITOR_AT >= 0
                 && !debugEditorOpened
                 && Entities.self() != null
@@ -184,6 +189,18 @@ public final class SteinHud implements SteinMod {
         }
     }
 
+    /**
+     * The old CPS line of the performance block leaves for good once the CPS element is on: the
+     * Loader starts a new element off, so whoever had the line keeps it until they turn the element
+     * on in the grid, and from then on only the element shows it.
+     */
+    private void finishCpsMove() {
+        if (configFile != null && config.stats.cps != 0 && Hud.isEnabled(CpsDisplay.ID)) {
+            config.stats.cps = 0;
+            save();
+        }
+    }
+
     private static long debugPanelSeconds() {
         if (DEBUG_PANEL_AT <= 0) {
             return -1;
@@ -203,8 +220,9 @@ public final class SteinHud implements SteinMod {
         Hud.register(new ArmorStatus(config.armor, this));
         Hud.register(new StatusEffects(config.effects, this));
         Hud.register(new Direction(config.direction, this));
-        stats = new StatsBlock(config.stats, this);
-        Hud.register(stats);
+        Hud.register(new StatsBlock(config.stats, this));
+        Hud.register(new CpsDisplay(config.cps, this));
+        Hud.register(new Keystrokes(config.keystrokes, this));
         Hud.register(new InventoryView(config.inventory, this));
         Hud.register(new SteinLogo(config.logo, this));
         tabList = new TabList(config.tab, log);

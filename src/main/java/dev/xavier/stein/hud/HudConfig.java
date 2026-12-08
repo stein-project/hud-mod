@@ -19,9 +19,9 @@ import java.util.Set;
  * already have: do not rename them.
  *
  * <p>The defaults: armor horizontal at the bottom centre (just above the game's armor bar); effects
- * at the middle left; direction at the top centre; performance at the top left; and the inventory,
- * small, at the bottom right. The packaged defaults ({@code assets/steinhud/defaults.json}) take
- * precedence.
+ * at the middle left; direction at the top centre; performance at the top left, with the CPS and
+ * the keystrokes under it; and the inventory, small, at the bottom right. The packaged defaults
+ * ({@code assets/steinhud/defaults.json}) take precedence.
  */
 public final class HudConfig {
 
@@ -39,6 +39,8 @@ public final class HudConfig {
     public Compass direction = new Compass();
     public Inventory inventory = new Inventory();
     public Stats stats = new Stats();
+    public Cps cps = new Cps();
+    public Keystrokes keystrokes = new Keystrokes();
     public TabConfig tab = new TabConfig();
     public Crosshair crosshair = new Crosshair();
     public Logo logo = new Logo();
@@ -224,7 +226,7 @@ public final class HudConfig {
         }
     }
 
-    /** Performance in a single block: FPS, 1% low, ping, CPU, GPU, RAM and CPS. */
+    /** Performance in a single block: FPS, 1% low, ping, CPU, GPU and RAM. */
     public static final class Stats extends Placement {
         /** 0 "FPS: 120", 1 "120 FPS". */
         public int style = 0;
@@ -248,7 +250,12 @@ public final class HudConfig {
          */
         public int ram = 0;
 
-        /** 0 none, 1 left button only, 2 both. */
+        /**
+         * The CPS line this block used to have: 0 none, 1 left button only, 2 both. The CPS is an
+         * element of its own now ({@link Cps}); this stays only for whoever had the line on, who
+         * keeps it here until that element is turned on in the grid (the Loader starts a new
+         * element off, and the HUD cannot turn it on for them). Then it goes back to 0 for good.
+         */
         public int cps = 0;
 
         /** Everything on a single line, instead of one line per measure. */
@@ -277,6 +284,138 @@ public final class HudConfig {
         Placement fresh() {
             return new Stats();
         }
+    }
+
+    /** Clicks per second, an element of its own (it used to be a line of {@link Stats}). */
+    public static final class Cps extends Placement {
+        /** 1 left button only, 2 left and right ("12 | 9"). */
+        public int buttons = 1;
+
+        /** 0 "CPS: 12", 1 "12 CPS", 2 only the number. */
+        public int style = 0;
+
+        /** Color code of the text. */
+        public String color = "f";
+
+        public Cps() {
+            resetPosition();
+            showInChat = true;
+        }
+
+        @Override
+        void resetPosition() {
+            // Under the performance block, where the CPS line was.
+            anchorX = 0;
+            anchorY = 0;
+            x = 2;
+            y = 18;
+            scale = 1.0F;
+        }
+
+        @Override
+        Placement fresh() {
+            return new Cps();
+        }
+
+        void repair() {
+            buttons = buttons == 2 ? 2 : 1;
+            style = Math.max(0, Math.min(2, style));
+            color = colorCode(color, "f");
+        }
+    }
+
+    /**
+     * The movement keys, jump and the mouse buttons, lit while pressed. The keys follow the
+     * player's bindings; colors are the game's color codes with an opacity of their own.
+     */
+    public static final class Keystrokes extends Placement {
+        /** The keys look like the rest of the HUD: Stein's background, its hairline and its ink. */
+        static final int STYLE_STEIN = 0;
+
+        /** The keys take the colors chosen below. */
+        static final int STYLE_CUSTOM = 1;
+
+        static final int MAX_CORNER = 2;
+
+        /** The forward, left, back and right keys (two rows). */
+        public boolean movement = true;
+
+        /** The jump key (a wide row). */
+        public boolean jump = true;
+
+        /** The attack and use buttons (a row of two). */
+        public boolean mouse = true;
+
+        /** The clicks per second inside the mouse buttons. */
+        public boolean cps = true;
+
+        /** {@link #STYLE_STEIN} or {@link #STYLE_CUSTOM}. */
+        public int style = STYLE_STEIN;
+
+        /** The space between keys, in GUI pixels. */
+        public int gap = 2;
+
+        /** The corners' radius, in GUI pixels, up to {@link #MAX_CORNER}; 0 = square. */
+        public int corner = MAX_CORNER;
+
+        public String idleColor = "0";
+        public int idleOpacity = 20;
+        public String pressedColor = "f";
+        public int pressedOpacity = 80;
+        public String textColor = "f";
+        public String pressedTextColor = "0";
+
+        /** A one-pixel edge around each key. */
+        public boolean border = false;
+
+        public String borderColor = "7";
+
+        /** How long a key takes to light up and go dark, in ms; 0 = at once. */
+        public int fade = 80;
+
+        public Keystrokes() {
+            resetPosition();
+            showInChat = false;
+            enabled = false;
+        }
+
+        @Override
+        void resetPosition() {
+            // Top left, under the performance block and the CPS: the chat holds the bottom left and
+            // the effects list the middle left.
+            anchorX = 0;
+            anchorY = 0;
+            x = 2;
+            y = 34;
+            scale = 1.0F;
+        }
+
+        @Override
+        Placement fresh() {
+            return new Keystrokes();
+        }
+
+        void repair() {
+            style = style == STYLE_CUSTOM ? STYLE_CUSTOM : STYLE_STEIN;
+            gap = Math.max(0, Math.min(8, gap));
+            corner = Math.max(0, Math.min(MAX_CORNER, corner));
+            idleOpacity = Math.max(0, Math.min(100, idleOpacity));
+            pressedOpacity = Math.max(0, Math.min(100, pressedOpacity));
+            fade = Math.max(0, Math.min(500, fade));
+            idleColor = colorCode(idleColor, "0");
+            pressedColor = colorCode(pressedColor, "f");
+            textColor = colorCode(textColor, "f");
+            pressedTextColor = colorCode(pressedTextColor, "0");
+            borderColor = colorCode(borderColor, "7");
+        }
+    }
+
+    /** A color code (one of 0-9, a-f), or {@code fallback} for anything else. */
+    static String colorCode(String c, String fallback) {
+        if (c == null || c.length() != 1 || "0123456789abcdef".indexOf(c.charAt(0)) < 0) {
+            return fallback;
+        }
+        return c;
     }
 
     /** The Stein logo, an element of its own on the grid. Off by default (the Loader's rule). */
@@ -537,6 +676,15 @@ public final class HudConfig {
         if (stats.color == null) {
             stats.color = "f";
         }
+        stats.cps = Math.max(0, Math.min(2, stats.cps));
+        if (cps == null) {
+            cps = new Cps();
+        }
+        cps.repair();
+        if (keystrokes == null) {
+            keystrokes = new Keystrokes();
+        }
+        keystrokes.repair();
         if (inventory == null) {
             inventory = new Inventory();
         }
@@ -552,7 +700,10 @@ public final class HudConfig {
             logo = new Logo();
         }
         logo.opacity = Math.max(0, Math.min(100, logo.opacity));
-        for (Placement p : new Placement[] {armor, effects, direction, inventory, stats, logo}) {
+        for (Placement p :
+                new Placement[] {
+                    armor, effects, direction, inventory, stats, cps, keystrokes, logo
+                }) {
             if (!(p.scale >= 0.25F && p.scale <= 4.0F)) {
                 p.scale = 1.0F;
             }

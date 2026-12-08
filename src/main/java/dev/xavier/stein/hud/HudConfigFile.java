@@ -70,6 +70,7 @@ final class HudConfigFile {
                     if (!(tab != null && tab.isJsonObject() && tab.getAsJsonObject().has("own"))) {
                         c.tab.own = true;
                     }
+                    migrateCps(tree.getAsJsonObject(), c);
                     c.repair();
                     return c;
                 }
@@ -78,6 +79,23 @@ final class HudConfigFile {
             }
         }
         return defaults(log);
+    }
+
+    /**
+     * Up to 0.1.18 the CPS was a line of the performance block ({@code stats.cps}). A file from
+     * then (no {@code cps} block yet) gives the new element the same buttons, style and color.
+     * {@code stats.cps} is left as it was: the line stays in the performance block until the player
+     * turns the new element on (see {@link HudConfig.Stats#cps}).
+     */
+    private static void migrateCps(JsonObject tree, HudConfig c) {
+        if (tree.has("cps") || c.stats == null || c.stats.cps <= 0) {
+            return;
+        }
+        c.cps.buttons = c.stats.cps;
+        c.cps.style = c.stats.style == 1 ? 1 : 0;
+        if (c.stats.color != null) {
+            c.cps.color = c.stats.color;
+        }
     }
 
     /**
